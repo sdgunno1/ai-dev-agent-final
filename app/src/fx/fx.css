@@ -20,7 +20,7 @@
 .x-foot { max-width: 1360px; margin: 0 auto; padding: 4px 16px 28px; color: var(--muted); font-size: 12px; }
 
 .x-page { max-width: 1360px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-.x-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: "head ." "main chat" "rest ."; gap: 12px 16px; padding: 16px; max-width: 1360px; margin: 0 auto; }
+.x-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 570px; grid-template-areas: "head ." "main chat" "rest ."; gap: 12px 16px; padding: 16px; max-width: 1600px; margin: 0 auto; }
 .x-head { grid-area: head; } .x-main { grid-area: main; } .x-rest { grid-area: rest; } .x-chat { grid-area: chat; }
 .x-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .x-card { background: #fff; border-radius: 14px; padding: 16px 18px; border: 0; min-width: 0; }
@@ -289,6 +289,7 @@ mark.x-pii-ok { background: #e6f4ea; color: var(--green); border-radius: 4px; pa
 .x-bar i { display: block; height: 100%; background: var(--blue); }
 .x-good { color: var(--green); } .x-bad { color: var(--red); }
 
+@media (max-width: 1300px) { .x-wrap { grid-template-columns: minmax(0, 1fr) 460px; } }
 @media (max-width: 900px) {
   .x-wrap { grid-template-columns: 1fr; grid-template-areas: "head" "main" "chat" "rest"; }
   .x-chat { position: static; max-height: none; }
