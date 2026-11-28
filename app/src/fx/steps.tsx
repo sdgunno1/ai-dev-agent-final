@@ -9,6 +9,18 @@ import { caseOf, gradeT } from './model'
 import type { Ev } from './model'
 import { pressStyle, useDemo, useDemoScroll } from './demo'
 import type { DemoState } from './demo'
+import { instructed, rerunning } from './chatScript'
+
+/** 데모: 챗봇 지시서가 반영되기 전에는 사람이 더한 시험 케이스를 아직 보이지 않는다 */
+export function beforeOrder(r: RecRun, d: DemoState): RecRun {
+  const t = r.steps.P4
+  if (!t || instructed(d)) return r
+  const human = new Set(t.cases.filter(c => c.by === 'human').map(c => c.name))
+  if (!human.size) return r
+  const cases = t.red_run.cases.filter(c => !human.has(c.name))
+  const failed = cases.filter(c => c.outcome !== 'passed').length
+  return { ...r, steps: { ...r.steps, P4: { ...t, cases: t.cases.filter(c => !human.has(c.name)), red_run: { ...t.red_run, cases, total: cases.length, failed, passed: cases.length - failed } } } }
+}
 
 export function Checks({ items }: { items: Check[] }) {
   return (
@@ -196,7 +208,8 @@ function CaseList({ r, results }: { r: RecRun; results?: Map<string, string> }) 
   )
 }
 
-function Tests({ r }: { r: RecRun }) {
+function Tests({ r: r0 }: { r: RecRun }) {
+  const r = beforeOrder(r0, useDemo())
   const t = r.steps.P4!
   const red = new Map(t.red_run.cases.map(c => [c.name, c.outcome]))
   return (
@@ -242,6 +255,14 @@ function GateDesign({ r, waiting, onApprove }: { r: RecRun; waiting: boolean; on
   }, [r.issue.issue_id])
   const added = new Set((g.added ?? []).map(c => c.name))
   const d = useDemo()
+  // 데모: 챗봇 지시서가 반영되면 사람 추가 케이스가 목록에 들어온다
+  const showAdded = !waiting || (d.on && instructed(d))
+  const rerun = rerunning(d)
+  const casesRef = useRef<HTMLDivElement>(null)
+  const reflect = d.on && waiting && showAdded
+  useEffect(() => {
+    if (reflect) casesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [reflect])
   const gateRef = useRef<HTMLDivElement>(null)
   useDemoScroll(gateRef, 'approving')
   return (
@@ -249,7 +270,7 @@ function GateDesign({ r, waiting, onApprove }: { r: RecRun; waiting: boolean; on
       <div className="x-big">
         <div><b>{r.steps.P2.requirements.length}</b><span>요구사항</span></div>
         <div><b>{r.steps.P3!.changes.length}</b><span>설계 변경</span></div>
-        <div><b>{t.cases.length - added.size}{added.size ? ` + ${added.size}` : ''}</b><span>시험 케이스{added.size ? ' (사람 추가)' : ''}</span></div>
+        <div><b>{t.cases.length - added.size}{added.size && (showAdded || !d.on) ? ` + ${added.size}` : ''}</b><span>시험 케이스{added.size && (showAdded || !d.on) ? ' (사람 추가)' : ''}</span></div>
       </div>
       <div className="x-human">
         <b>확인할 것</b>
@@ -258,9 +279,11 @@ function GateDesign({ r, waiting, onApprove }: { r: RecRun; waiting: boolean; on
           <li>케이스가 경계(처음 · 끝 · 합계 · 여러 건)를 덮는지</li>
         </ul>
       </div>
-      <Sec title="시험 케이스 목록">
-        <CaseList r={waiting ? { ...r, steps: { ...r.steps, P4: { ...t, cases: t.cases.filter(c => !added.has(c.name)) } } } : r} />
+      <div ref={casesRef} className="x-scroll-pad">
+      <Sec title="시험 케이스 목록" right={rerun ? <span className="x-rerun">⟳ 시험 작성 다시 실행 중</span> : d.on && waiting && showAdded && added.size ? <span className="x-rerun ok">✓ 지시서 반영</span> : undefined}>
+        <CaseList r={waiting && !showAdded ? { ...r, steps: { ...r.steps, P4: { ...t, cases: t.cases.filter(c => !added.has(c.name)) } } } : r} />
       </Sec>
+      </div>
       {live && (
         <Sec title="실제 AI 경계 사례 점검" right={<span className="x-tag ai">실제 AI · 기록</span>}>
           <div className="x-missing">
@@ -274,7 +297,7 @@ function GateDesign({ r, waiting, onApprove }: { r: RecRun; waiting: boolean; on
       <div className="x-gate-f" ref={gateRef}>
         {waiting ? (
           <>
-            {added.size > 0 && <span className="x-note">기록: PL이 {[...(g.added ?? [])].map(c => `${c.id} “${c.desc}”`).join(', ')} 추가</span>}
+            {added.size > 0 && (!d.on || showAdded) && <span className="x-note">{d.on ? '챗봇 지시서로 반영 · 기록' : '기록'}: PL이 {[...(g.added ?? [])].map(c => `${c.id} “${c.desc}”`).join(', ')} 추가</span>}
             <ApproveBtn label="✓ 설계 · 목록 승인" onApprove={onApprove} d={d} />
           </>
         ) : (
@@ -321,17 +344,145 @@ export function terminalLines(r: RecRun, upto: number) {
   return lines
 }
 
+const CH_MS = 10 // 한 글자 쓰는 시간 (1배속)
+
+/** 데모: 구현 단계를 코드 스트림으로 보여 줄 시간표 (1배속 ms) — 자동 진행의 머무는 시간도 이것으로 정한다 */
+export function implPlan(r: RecRun, a: Attempt) {
+  const fix = a.n > 1
+  const before = terminalLines(r, a.n - 1).length
+  const mine = terminalLines(r, a.n).slice(before)
+  let t = fix ? 1000 : 700
+  const files = a.diffs.map(d => {
+    const start = t
+    const rows = diffLines(d).map(l => {
+      const typed = l.c === 'add'
+      const s0 = t
+      if (typed) t += 140 + (l.t.length - 1) * CH_MS
+      else if (!fix) t += 55
+      return { ...l, typed, s: s0, e: t }
+    })
+    t += 250
+    return { path: d.path, start, end: t, rows }
+  })
+  const codeEnd = t
+  const blocked = a.writes.filter(w => !w.allowed).map((w, i) => ({ ...w, start: codeEnd + 500 + i * 1900, hit: codeEnd + 500 + i * 1900 + 1300 }))
+  const codeIdx = fix ? 1 : 0
+  const term: number[] = []
+  let last = 0
+  let bi = 0
+  mine.forEach(([k], i) => {
+    if (k === 'FIX') last = 300
+    else if (i === codeIdx) last = codeEnd
+    else if (k === 'BLOCK') last = blocked[bi++]?.hit ?? last + 600
+    else if (k === 'RUN') last += 700
+    else last += 1100
+    term.push(last)
+  })
+  const runAt = term[mine.findIndex(([k]) => k === 'RUN')] ?? last
+  return { before, term, files, codeEnd, blocked, runAt, end: last + 1500 }
+}
+
+/** 데모: 코드가 한 글자씩 써지는 구현 화면 (2차 이후는 바뀐 줄만 써진다) */
+function ImplementLive({ r, a }: { r: RecRun; a: Attempt }) {
+  const demo = useDemo()
+  const t = demo.t
+  const plan = implPlan(r, a)
+  const all = terminalLines(r, a.n)
+  const shownN = plan.before + plan.term.filter(x => x <= t).length
+  const termRef = useRef<HTMLDivElement>(null)
+  const preRef = useRef<HTMLPreElement>(null)
+  const splitRef = useRef<HTMLDivElement>(null)
+  useDemoScroll(splitRef, 500, 'center')
+  useDemoScroll(termRef, Math.max(0, plan.codeEnd - 900), 'end')
+  const blk = plan.blocked.find(b => t >= b.start && t < plan.runAt)
+  const fi = Math.max(0, plan.files.reduce((k, f, i) => (t >= f.start ? i : k), 0))
+  const f = plan.files[fi]
+  const fix = a.n > 1
+  useEffect(() => {
+    const pre = preRef.current
+    const el = pre?.querySelector<HTMLElement>('.typing')
+    if (!pre || !el) return
+    const want = el.offsetTop - pre.clientHeight + 48
+    if (want > pre.scrollTop) pre.scrollTop = want
+  }, [t])
+  useEffect(() => {
+    if (preRef.current) preRef.current.scrollTop = 0
+  }, [fi, blk?.path])
+  // 차단된 시험 파일: 쓰려던 줄(녹화 답변이 인용한 줄)을 보여 주고 차단 표시
+  const bfile = blk && r.steps.P4?.files.find(x => x.path === blk.path)
+  const cite = blk && Object.values(r.chat ?? {}).flat().find(c => c.cite?.file === blk.path)?.cite
+  const blines = bfile ? bfile.content.split('\n') : []
+  const bl = cite?.line ?? 1
+  return (
+    <>
+      <div className="x-split" ref={splitRef}>
+        <div className="x-files">
+          <div className="x-files-k">변경 파일 {plan.files.filter(x => t >= x.start).length}</div>
+          {plan.files.filter(x => t >= x.start).map((x, i) => {
+            const d = a.diffs[i]
+            return (
+              <div key={x.path} className={`x-f ${i === fi && !blk ? 'on' : ''}`}>
+                <span className={`dot g${t < x.end ? ' live' : ''}`} />{x.path.split('/').pop()}<small>{t < x.end ? '쓰는 중' : `+${d.add} −${d.del}`}</small>
+              </div>
+            )
+          })}
+          {plan.blocked.filter(b => t >= b.start).map(b => (
+            <div key={b.path} className={`x-f blocked ${blk?.path === b.path ? 'on' : ''}`}><span className="dot r" />{b.path.split('/').pop()}<small>{t >= b.hit ? '차단' : '시도'}</small></div>
+          ))}
+        </div>
+        <div className="x-diff">
+          <div className="x-diff-top mono">
+            {blk ? blk.path : f?.path}
+            {blk ? <span className="bad">{t >= blk.hit ? '✕ 쓰기 차단' : '읽기 전용'}</span> : t < (f?.end ?? 0) && t >= (f?.start ?? 0) ? <span className="live">● 코딩 AI가 쓰는 중</span> : null}
+          </div>
+          <pre ref={preRef} className="x-live">
+            {blk ? (
+              <>
+                {[bl - 2, bl - 1, bl, bl + 1].filter(n => n > 0 && n <= blines.length).map(n => (
+                  <span key={n} className={n === bl && t >= blk.hit ? 'del' : ''}>
+                    <em>{n}</em>{blines[n - 1]}{n === bl && t < blk.hit && <i className="x-caret" />}{'\n'}
+                  </span>
+                ))}
+                {t >= blk.hit && <span className="x-blocked-msg">✕ {blk.reason || '쓰기 차단'}</span>}
+              </>
+            ) : (
+              f?.rows.map((l, i) => {
+                if (!(fix && !l.typed) && t < l.s) return null
+                if (!l.typed) return <span key={i} className={l.c}><em>{l.n || ' '}</em>{l.t + '\n'}</span>
+                const typing = t < l.e
+                const n = typing ? Math.max(1, Math.round(((t - l.s) / (l.e - l.s)) * l.t.length)) : l.t.length
+                return (
+                  <span key={i} className={typing ? 'add typing' : 'add done'}>
+                    <em>{l.n}</em>{l.t.slice(0, n)}{typing && <i className="x-caret" />}{'\n'}
+                  </span>
+                )
+              })
+            )}
+            {!blk && f && t < f.start && <span><i className="x-caret" /></span>}
+          </pre>
+        </div>
+      </div>
+      <div className="x-term" ref={termRef}>
+        <div className="h">AI 터미널</div>
+        {all.slice(0, shownN).map(([k, tx], i) => (
+          <div key={i} className={i >= plan.before ? 'x-term-new' : ''}><span className={`k t-${k}`}>{k}</span>{tx}</div>
+        ))}
+        {shownN < all.length && <div className="x-term-cur">▍</div>}
+      </div>
+    </>
+  )
+}
+
 function Implement({ r, a }: { r: RecRun; a: Attempt }) {
+  const demo = useDemo()
+  return demo.on ? <ImplementLive key={a.n} r={r} a={a} /> : <ImplementStatic r={r} a={a} />
+}
+
+function ImplementStatic({ r, a }: { r: RecRun; a: Attempt }) {
   const [sel, setSel] = useState(0)
   useEffect(() => setSel(0), [a.n, r.issue.issue_id])
   const d = a.diffs[sel] ?? a.diffs[0]
-  const demo = useDemo()
-  const termRef = useRef<HTMLDivElement>(null)
-  useDemoScroll(termRef, 2200)
   const all = terminalLines(r, a.n)
-  const before = terminalLines(r, a.n - 1).length
-  // 데모: 이전 시도까지의 줄은 바로, 이번 시도의 줄은 한 줄씩
-  const shownN = demo.on ? Math.min(all.length, before + Math.max(0, Math.floor((demo.t - 2600) / 900) + 1)) : all.length
   return (
     <>
       <div className="x-split">
@@ -359,12 +510,11 @@ function Implement({ r, a }: { r: RecRun; a: Attempt }) {
           </div>
         )}
       </div>
-      <div className="x-term" ref={termRef}>
+      <div className="x-term">
         <div className="h">AI 터미널</div>
-        {all.slice(0, shownN).map(([k, t], i) => (
-          <div key={i} className={demo.on && i >= before ? 'x-term-new' : ''}><span className={`k t-${k}`}>{k}</span>{t}</div>
+        {all.map(([k, t], i) => (
+          <div key={i}><span className={`k t-${k}`}>{k}</span>{t}</div>
         ))}
-        {shownN < all.length && <div className="x-term-cur">▍</div>}
       </div>
     </>
   )

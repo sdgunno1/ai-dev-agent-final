@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import { useDemo } from './demo'
 import type { RecRun } from '../recorded/types'
 import Chat, { MiniSeq } from './Chat'
-import { CaseList, StepBody, stepHead } from './steps'
+import { CaseList, StepBody, beforeOrder, stepHead } from './steps'
+import { rerunning } from './chatScript'
 import { NODE, NODES, TYPE_KO, deptOf, eventsOf, gradeOf, isGate, lastCheck, stats } from './model'
 import type { Ev, Key } from './model'
 
@@ -32,6 +33,7 @@ export default function Detail({ r, prog, setProg, back, demoBar }: { r: RecRun;
   const st = stats(shown, prog.approved.length)
   const nodeState = (k: Key) => {
     const idx = shown.map(e => e.key).lastIndexOf(k)
+    if (k === 'P4' && rerunning(demo)) return { s: 'cur', idx }
     if (idx < 0) return { s: r.status === 'human_only' && k !== 'P1' && k !== 'P2' ? 'stop' : '', idx }
     if (idx === pos - 1 && !(cur.key === 'END')) return { s: isGate(k) && blocked ? 'wait' : 'cur', idx }
     return { s: 'done', idx }
@@ -66,7 +68,7 @@ export default function Detail({ r, prog, setProg, back, demoBar }: { r: RecRun;
     )
 
   return (
-    <div className={`x-wrap${demoBar ? ' demo' : ''}`}>
+    <div className={`x-wrap${demoBar ? ' demo' : ''}${demo.on && !demo.playing ? ' paused' : ''}`}>
       {demoBar}
       <div className="x-col x-head">
         <button className="x-back" onClick={back}>{demoBar ? '✕ 데모 끝내기' : '‹ 공정 현황'}</button>
@@ -94,7 +96,7 @@ export default function Detail({ r, prog, setProg, back, demoBar }: { r: RecRun;
             {NODES.map((n, i) => {
               const ns = nodeState(n.key)
               const tries = n.key === 'P5' ? p5count : n.key === 'P6' ? shown.filter(e => e.key === 'P6').length : 0
-              const sub = ns.s === 'stop' ? '중단' : ns.s === 'cur' && n.kind === 'ai' ? 'AI 진행 중' : ns.s === 'wait' ? '승인 대기' : tries > 1 ? `${tries}회` : n.sub
+              const sub = n.key === 'P4' && rerunning(demo) ? '다시 실행' : ns.s === 'stop' ? '중단' : ns.s === 'cur' && n.kind === 'ai' ? 'AI 진행 중' : ns.s === 'wait' ? '승인 대기' : tries > 1 ? `${tries}회` : n.sub
               return (
                 <button key={n.key} className={`x-st ${ns.s} ${n.kind} ${viewKey === n.key ? 'sel' : ''}`} disabled={ns.idx < 0} onClick={() => setSel(ns.idx)}>
                   <i>{ns.s === 'done' ? '✓' : ns.s === 'cur' ? <b className="x-spin-glyph">⟳</b> : ns.s === 'stop' ? '–' : i + 1}</i>
@@ -151,7 +153,7 @@ export default function Detail({ r, prog, setProg, back, demoBar }: { r: RecRun;
         {r.steps.P4 && shown.some(e => e.key === 'P4') && (
           <div className="x-card">
             <div className="x-human slim"><b>설계 승인 때 확인한 시험 목록</b>{prog.approved.length > 0 && <span className="x-meta"> · PL 확인 완료</span>}</div>
-            <CaseList r={r} results={results} />
+            <CaseList r={beforeOrder(r, demo)} results={results} />
           </div>
         )}
         <div className="x-card">

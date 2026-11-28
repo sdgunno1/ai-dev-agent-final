@@ -6,6 +6,10 @@ import { MODEL_LABEL, runStepChat } from '../liveAi'
 import { SeqDiagram } from './diagrams'
 import { NODE, attemptAt } from './model'
 import type { Ev } from './model'
+import { useDemo } from './demo'
+import type { DemoState } from './demo'
+import { CONFIRM_MS, chatView } from './chatScript'
+import type { DemoMsg } from './chatScript'
 
 interface Msg {
   id: number
@@ -50,6 +54,9 @@ export default function Chat({ r, ev, picture }: { r: RecRun; ev: Ev; picture: R
   const [busy, setBusy] = useState('')
   const seq = useRef(1)
   const listRef = useRef<HTMLDivElement>(null)
+  const demo = useDemo()
+  // 자동 진행 데모: 대화는 녹화 기록으로 만든 장면을 시간에 맞춰 그린다 (직접 입력은 받지 않음)
+  const dv = demo.on ? chatView(r, demo.chat) : null
 
   // 단계가 바뀌면 그 단계의 녹화 대화로 시작
   useEffect(() => {
@@ -66,13 +73,23 @@ export default function Chat({ r, ev, picture }: { r: RecRun; ev: Ev; picture: R
     setBusy('')
   }, [r.issue.issue_id, step])
 
+  const tail = dv ? `${dv.msgs.length}:${dv.msgs.map(m => (m.text?.length ?? 0) + (m.cite ? 1 : 0) + (m.order?.phase ?? '')).join(',')}` : ''
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
-  }, [msgs])
+  }, [msgs, tail])
+
+  // 데모: 장면이 시작되면 (좁은 화면에서) 챗봇이 보이게
+  const chatRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!demo.chat.cur || !chatRef.current || window.innerWidth > 900) return
+    const b = chatRef.current.getBoundingClientRect()
+    if (b.top < 0 || b.bottom > window.innerHeight - 110) chatRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [demo.chat.cur, dv?.msgs.length, dv?.msgs.some(m => m.cite)])
 
   const push = (m: Omit<Msg, 'id'>) => setMsgs(s => [...s, { ...m, id: seq.current++ }])
 
   const send = () => {
+    if (dv) return
     const q = input.trim()
     if (!q || busy) return
     push({ role: 'u', text: q + (file ? `  📎 ${file.name}` : '') })
@@ -96,9 +113,10 @@ export default function Chat({ r, ev, picture }: { r: RecRun; ev: Ev; picture: R
     })
   }
 
-  const asPicture = () => push({ role: 'a', tag: 'pic', body: picture })
+  const asPicture = () => !dv && push({ role: 'a', tag: 'pic', body: picture })
 
   const asInstruction = () => {
+    if (dv) return
     const last = input.trim() || [...msgs].reverse().find(m => m.role === 'u')?.text || ''
     if (!last) return
     const target = TARGET.find(([re]) => re.test(last))?.[1] ?? '구현'
@@ -110,10 +128,11 @@ export default function Chat({ r, ev, picture }: { r: RecRun; ev: Ev; picture: R
   }
 
   return (
-    <aside className="x-card x-chat">
+    <aside className={`x-card x-chat${dv?.msgs.length || dv?.typing ? ' demo-live' : ''}`} ref={chatRef}>
       <div className="x-chat-hd">💬 공정 챗봇 <span className="sel">● {name}</span></div>
       <div className="x-chat-list" ref={listRef}>
-        {msgs.map(m => (
+        {dv && dv.msgs.map(m => <DemoBubble key={m.id} m={m} issue={r.issue.issue_id} d={demo} />)}
+        {!dv && msgs.map(m => (
           <div key={m.id} className={`x-msg ${m.role}`}>
             {m.tag === 'rec' && <span className="x-tag rec">녹화</span>}
             {m.tag === 'ai' && <span className="x-tag ai">실제 AI</span>}
@@ -129,10 +148,16 @@ export default function Chat({ r, ev, picture }: { r: RecRun; ev: Ev; picture: R
             )}
           </div>
         ))}
-        {busy && <div className="x-msg a"><span className="x-tag ai">실제 AI</span> {busy}…</div>}
+        {!dv && busy && <div className="x-msg a"><span className="x-tag ai">실제 AI</span> {busy}…</div>}
       </div>
       <div className="x-box">
         {file && <span className="x-chip sm">📎 {file.name}</span>}
+        {dv ? (
+          <div className={`x-demo-input${dv.typing ? ' typing' : ''}`}>
+            {dv.input ? dv.input : <span className="ph">이 요청에 대해 질문</span>}
+            {dv.typing && <i className="x-caret" />}
+          </div>
+        ) : (
         <textarea
           placeholder="이 요청에 대해 질문"
           value={input}
@@ -144,6 +169,7 @@ export default function Chat({ r, ev, picture }: { r: RecRun; ev: Ev; picture: R
             }
           }}
         />
+        )}
         <div className="row">
           <label className="x-btn gray" title="파일 첨부">
             📎
@@ -153,9 +179,9 @@ export default function Chat({ r, ev, picture }: { r: RecRun; ev: Ev; picture: R
             }} />
           </label>
           <button className="x-btn gray" onClick={asPicture}>그림으로</button>
-          <button className="x-btn gray" onClick={asInstruction}>지시서로</button>
+          <button className={`x-btn gray${dv?.press === 'doc' ? ' demo-glow demo-hit' : ''}`} onClick={asInstruction}>지시서로</button>
           <span className="x-model">{MODEL_LABEL}</span>
-          <button className="x-send" onClick={send} disabled={!!busy} aria-label="보내기">➤</button>
+          <button className={`x-send${dv?.press === 'send' ? ' demo-glow demo-hit' : ''}`} onClick={send} disabled={!!busy} aria-label="보내기">➤</button>
         </div>
       </div>
     </aside>
@@ -170,6 +196,44 @@ function Instruction({ target, text, issue }: { target: string; text: string; is
       <div><small>지시</small><span>{text}</span></div>
       <div><small>확인</small><span>실행기 검사 통과 후 사람 승인</span></div>
       <button className="x-btn gray" onClick={() => setSent(true)} disabled={sent}>{sent ? '✓ 전달됨 (데모 기록)' : `[${target}]로 보내기`}</button>
+    </div>
+  )
+}
+
+/** 데모 대화 말풍선 — 녹화 답변은 토큰 단위로 흘러 들어오고, 지시서 확인은 자동 승인과 같은 동작 */
+function DemoBubble({ m, issue, d }: { m: DemoMsg; issue: string; d: DemoState }) {
+  return (
+    <div className={`x-msg ${m.role} x-msg-in`}>
+      {m.tag === 'rec' && <span className="x-tag rec">녹화</span>}
+      {m.tag === 'doc' && <span className="x-tag doc">지시서</span>}
+      {m.tag === 'log' && <span className="x-tag log">기록</span>}
+      {m.thinking && <span className="x-think"> 생각 중<i /><i /><i /></span>}
+      {m.text && <span> {m.text}</span>}
+      {m.streaming && <i className="x-caret" />}
+      {m.running && <span className="x-dots3"><i /><i /><i /></span>}
+      {m.order && (
+        <div className="x-doc">
+          <div><small>대상</small><b>{issue} · {m.order.target}</b></div>
+          <div><small>지시</small><span>{m.order.text}</span></div>
+          <div><small>변경</small><span>{m.order.change}</span></div>
+          <div><small>확인</small><span>실행기 검사 통과 후 사람 승인</span></div>
+          {m.order.phase === 'sent' ? (
+            <button className="x-btn gray" disabled>✓ 전달됨 · {m.order.target} 다시 실행</button>
+          ) : (
+            <span className={`x-press${m.order.phase === 'press' ? ' on' : ''}`} style={{ ['--press' as string]: `${CONFIRM_MS / d.speed}ms` }}>
+              {m.order.phase === 'press' && <span className="x-press-tag">데모: 자동</span>}
+              <button className="x-btn blue sm">[{m.order.target}]로 보내기</button>
+              {m.order.phase === 'press' && <span className="x-press-cur" aria-hidden="true" />}
+            </span>
+          )}
+        </div>
+      )}
+      {m.cite && (
+        <span className={`x-src x-msg-in ${m.cite.ok ? '' : 'bad'}`}>
+          {m.cite.ok ? '✓' : '✕'} {m.cite.file}:{m.cite.line}{m.cite.note ? ` (${m.cite.note})` : ''}
+          <code>{m.cite.text}</code>
+        </span>
+      )}
     </div>
   )
 }

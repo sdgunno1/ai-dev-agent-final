@@ -136,10 +136,17 @@ def main():
         nav(page, "공정 현황")
         page.locator(".x-hero-btn").click()
         page.locator(".x-demo .x-btn.gray", has_text="1x").click()
+        page.wait_for_selector(".x-rerun.ok", timeout=120000)
+        page.wait_for_timeout(300)
+        page.screenshot(path=str(OUT / "27_자동진행_챗봇지시.png"))
+        captions.append(("27_자동진행_챗봇지시.png", "자동 진행 데모 — 설계 승인 단계에서 사람이 공정 챗봇에 지시를 입력 → [지시서로] → 지시서 확인(데모: 자동) → 시험 작성이 다시 실행되어 P1 케이스가 목록에 들어옴 (설계 승인 기록과 같은 내용)"))
+        page.wait_for_function("document.querySelectorAll('.x-diff pre .add.done').length >= 6 && !!document.querySelector('.x-diff pre .add.typing')", timeout=120000, polling=50)
+        page.screenshot(path=str(OUT / "28_자동진행_코드스트림.png"))
+        captions.append(("28_자동진행_코드스트림.png", "자동 진행 데모 — 구현 1차: 코딩 AI가 쓰는 코드가 한 글자씩 들어오고(커서), 다 쓴 줄은 초록으로 바뀜 · 이어서 시험 파일 쓰기 시도는 차단"))
         page.wait_for_function("document.querySelector('.x-demo-cap b')?.textContent.includes('구현 2차')", timeout=120000)
         page.wait_for_timeout(2400)
         page.screenshot(path=str(OUT / "24_자동진행_구현2차.png"))
-        captions.append(("24_자동진행_구현2차.png", "자동 진행 데모 — 시험 1차 실패 후 코딩 AI가 스스로 고치는 중, AI 터미널 줄이 차례로 들어옴 (아래 재생 막대: 단계별 진행)"))
+        captions.append(("24_자동진행_구현2차.png", "자동 진행 데모 — 시험 1차 실패 후 코딩 AI가 바뀐 줄만 다시 씀(2차), 오른쪽 공정 챗봇에는 사람의 질문 '왜 시험이 실패했어?'와 녹화 답변(인용 줄 allowance.py:20 확인 ✓)이 남아 있음 (아래 재생 막대: 단계별 진행)"))
         page.wait_for_function("document.querySelector('.x-demo-cap b')?.textContent.includes('배포 승인')", timeout=120000)
         page.wait_for_selector(".x-press.on", timeout=20000)
         page.wait_for_timeout(500)
@@ -166,7 +173,7 @@ def main():
     lines = ["# 서비스 화면 캡처 설명", "",
              "서비스 주소: https://sdgunno1.github.io/ai-dev-agent-final/ (캡처는 같은 빌드를 로컬 미리보기로 실행해 촬영, 외부 AI 호출은 막은 상태)", "",
              "| 파일 | 설명 |", "|---|---|"]
-    lines += [f"| {f} | {c} |" for f, c in captions]
+    lines += [f"| {f} | {c} |" for f, c in sorted(captions)]
     (OUT / "설명.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{len(captions)}장 저장 → {OUT}")
 

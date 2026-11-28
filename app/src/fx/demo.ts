@@ -2,8 +2,11 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 
-export interface DemoState { on: boolean; t: number; approving: boolean; speed: number }
-export const DemoCtx = createContext<DemoState>({ on: false, t: 0, approving: false, speed: 1 })
+/** 챗봇 장면 진행: done = 끝난 장면, cur = 재생 중인 장면, ct = 그 장면에 들어온 뒤 흐른 시간 (ms) */
+export interface ChatPlay { done: string[]; cur: string | null; ct: number }
+export interface DemoState { on: boolean; t: number; approving: boolean; speed: number; playing: boolean; chat: ChatPlay }
+export const NO_CHAT: ChatPlay = { done: [], cur: null, ct: 0 }
+export const DemoCtx = createContext<DemoState>({ on: false, t: 0, approving: false, speed: 1, playing: false, chat: NO_CHAT })
 export const useDemo = () => useContext(DemoCtx)
 
 /** 승인 단계에서 자동 승인 동작을 보여 주는 시간 */
