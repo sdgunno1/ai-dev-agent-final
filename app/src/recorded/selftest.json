@@ -1,0 +1,73 @@
+{
+ "ran_at": "2026-11-28T11:25:54",
+ "passed": 16,
+ "failed": 0,
+ "total": 16,
+ "seconds": 34.6,
+ "cases": [
+  {
+   "name": "test_pii::test_masks_phone_email_name",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pii::test_masks_resident_number_and_employee_no",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pii::test_same_person_same_label",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pii::test_text_without_pii_unchanged",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pipeline::test_original_target_regression_passes",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pipeline::test_round_trip_and_blocked_test_edit",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pipeline::test_tests_written_before_coding_fail_on_old_code",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pipeline::test_traceability_checks_pass",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pipeline::test_risk_rule_floor_raises_ai_grade",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pipeline::test_delete_and_permission_go_to_human",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pipeline::test_hidden_checks_find_missed_edge_case",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_workspace::test_coder_cannot_write_tests",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_workspace::test_coder_can_write_app",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_workspace::test_test_writer_limited_to_acceptance",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_workspace::test_reviewer_is_read_only",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_workspace::test_path_escape_rejected",
+   "outcome": "passed"
+  }
+ ]
+}

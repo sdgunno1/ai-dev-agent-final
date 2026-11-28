@@ -1,0 +1,4 @@
+# pipeline/ (실행 검증 파이프라인) 실행에 필요한 Python 패키지
+pytest==8.3.4
+# 화면 캡처 도구(tools/capture_screens.py)를 쓸 때만
+playwright==1.49.1

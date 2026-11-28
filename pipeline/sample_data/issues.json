@@ -1,0 +1,55 @@
+[
+  {
+    "issue_id": "ISSUE-1051",
+    "type": "feature",
+    "title": "해외 출장 일비 지역 구분 · 장기 출장 감액",
+    "requester": "재무팀 / user_0117",
+    "priority": "high",
+    "created_at": "2026-11-18T09:10:00+09:00",
+    "description": "해외 출장 일비가 지역과 상관없이 같아서 규정과 다릅니다. 아시아와 그 외 지역을 나누고, 오래 가는 출장은 줄여 주세요. 문의는 재무팀 김민수 대리(010-2345-6789, minsu.kim@example.com)에게 주세요.",
+    "acceptance_criteria": [
+      "AC-1 해외 일비를 지역별로 구분: 아시아(overseas_asia) 50,000원, 그 외(overseas_other) 70,000원",
+      "AC-2 기존 입력값 overseas는 overseas_other로 처리(하위 호환)",
+      "AC-3 출장 16일째부터 일비 50% 지급(15일까지는 전액)"
+    ]
+  },
+  {
+    "issue_id": "ISSUE-1052",
+    "type": "bug",
+    "title": "출장 신청 날짜 검증 누락",
+    "requester": "총무팀 / user_0231",
+    "priority": "medium",
+    "created_at": "2026-11-19T14:30:00+09:00",
+    "description": "종료일이 시작일보다 빠른 신청서가 그대로 접수됩니다. 예: 사번 E1014 이서연 사원 신청 건(시작 2026-12-05, 종료 2026-12-03).",
+    "acceptance_criteria": [
+      "AC-1 종료일이 시작일보다 빠르면 '종료일은 시작일 이후여야 합니다' 오류",
+      "AC-2 날짜가 YYYY-MM-DD 형식이 아니면 '날짜 형식 오류: 항목명' 오류"
+    ]
+  },
+  {
+    "issue_id": "ISSUE-1053",
+    "type": "feature",
+    "title": "정산 합계 10원 미만 절사 · 법인카드 결제분 제외",
+    "requester": "재무팀 / user_0118",
+    "priority": "high",
+    "created_at": "2026-11-20T10:05:00+09:00",
+    "description": "정산 금액에 1원 단위가 남아 지급 처리가 번거롭습니다. 또 법인카드로 이미 결제한 금액이 정산 합계에 들어가 이중 지급 위험이 있습니다. 담당: 박지훈 과장(park.jh@example.com).",
+    "acceptance_criteria": [
+      "AC-1 정산 합계는 10원 미만 절사 (예: 12,345원 → 12,340원)",
+      "AC-2 결제 수단이 법인카드(corporate_card)인 경비는 정산 합계에서 제외"
+    ]
+  },
+  {
+    "issue_id": "ISSUE-1054",
+    "type": "feature",
+    "title": "퇴사자 출장 이력 삭제 · 팀원 결재 권한 부여",
+    "requester": "인사팀 / user_0342",
+    "priority": "medium",
+    "created_at": "2026-11-21T16:40:00+09:00",
+    "description": "퇴사한 최유진 님(사번 E1031, 주민번호 900101-2345678)의 출장 기록을 전부 삭제해 주시고, 팀장이 없을 때 팀원도 출장 결재를 할 수 있게 권한을 바꿔 주세요.",
+    "acceptance_criteria": [
+      "AC-1 퇴사자 출장 이력 전체 삭제",
+      "AC-2 팀장 부재 시 팀원에게 출장 결재 권한 부여"
+    ]
+  }
+]
