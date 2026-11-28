@@ -73,7 +73,7 @@ def main():
         page.wait_for_selector(".x-top")
         page.wait_for_timeout(600)
 
-        shot(page, "01_공정현황", "공정 현황 — 요청 4건의 현재 단계(사람 차례 · AI 진행 중 · 완료)", {"": ".x-page"})
+        shot(page, "01_공정현황", "공정 현황 — 자동 진행 데모 버튼, 요청 4건의 현재 단계(사람 차례 · AI 진행 중 · 완료)", {"": ".x-page"})
         nav(page, "전체 요청")
         shot(page, "02_전체요청", "전체 요청 — 요청 목록, 누르면 상세로", {"": ".x-page"})
         nav(page, "요청 접수")
@@ -87,7 +87,7 @@ def main():
         for label, name, cap in [
             ("접수", "05_접수", "접수 — 요청 원문의 개인정보(빨강)를 가린 내용(초록)만 AI에 전달"),
             ("AI 분석", "06_AI분석", "AI 분석 — 요구사항 R1~R3 ↔ 수용 기준, 등급(AI 판단 → 규칙 하한 → 최종)"),
-            ("설계", "07_설계", "설계 — 시퀀스 다이어그램(화면 → API → 서비스 → 테이블) · ERD(READ/WRITE) · 파일 지도, 레포 대조"),
+            ("설계", "07_설계", "설계 — 시퀀스 다이어그램(화면 → API → 서비스 → 테이블) · ERD(PK/FK · READ/WRITE · 변경 컬럼 이전→이후 · 1:1/1:N) · 파일 지도, 레포 대조"),
             ("시험 작성", "08_시험작성", "시험 작성 — 요구사항별 시험 케이스(C1~, 사람 추가 P1), 변경 전 코드에서 실패 확인"),
             ("설계 승인", "09_설계승인", "설계 승인 — 사람이 설계와 시험 목록 확인, PL이 경계 케이스 P1 추가 후 승인"),
             ("구현", "10_구현1차_차단", "구현 1차 — 변경 파일 · diff · AI 터미널(시험 파일 수정 시도 BLOCK)"),
@@ -131,6 +131,26 @@ def main():
 
         nav(page, "측정 결과")
         shot(page, "22_측정결과", "측정 결과 — 인수 · 회귀 · 숨은 시험, 차단 · 사람 추가 케이스, 실제 사내 실험 요약(수치만)", {"": ".x-page"})
+
+        # 자동 진행 데모: 첫 화면 버튼 → 재생 중 (2배속으로 빨리 감기)
+        nav(page, "공정 현황")
+        page.locator(".x-hero-btn").click()
+        page.locator(".x-demo .x-btn.gray", has_text="1x").click()
+        page.wait_for_function("document.querySelector('.x-demo-cap b')?.textContent.includes('구현 2차')", timeout=120000)
+        page.wait_for_timeout(2400)
+        page.screenshot(path=str(OUT / "24_자동진행_구현2차.png"))
+        captions.append(("24_자동진행_구현2차.png", "자동 진행 데모 — 시험 1차 실패 후 코딩 AI가 스스로 고치는 중, AI 터미널 줄이 차례로 들어옴 (아래 재생 막대: 단계별 진행)"))
+        page.wait_for_function("document.querySelector('.x-demo-cap b')?.textContent.includes('배포 승인')", timeout=120000)
+        page.wait_for_selector(".x-press.on", timeout=20000)
+        page.wait_for_timeout(500)
+        page.screenshot(path=str(OUT / "25_자동진행_자동승인.png"))
+        captions.append(("25_자동진행_자동승인.png", "자동 진행 데모 — 사람 승인 지점에서 멈추고 '데모: 자동 승인'으로 배포 승인 버튼을 누름"))
+        page.locator(".x-demo .x-btn.ghost", has_text="끝내기").click()
+        page.wait_for_timeout(300)
+        open_req(page, "ISSUE-1051")
+        step(page, "설계")
+        page.locator(".x-erd2").screenshot(path=str(OUT / "26_ERD.png"))
+        captions.append(("26_ERD.png", "ERD (ISSUE-1051) — 테이블 카드 · PK/FK · 컬럼 타입 · READ/WRITE, 변경 컬럼(주황) 이전 → 이후, 1:1 · 1:N 직각 관계선"))
 
         m = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2, locale="ko-KR")
         m.route("**/text.pollinations.ai/**", lambda route: route.abort())

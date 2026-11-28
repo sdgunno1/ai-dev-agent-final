@@ -299,3 +299,110 @@ mark.x-pii-ok { background: #e6f4ea; color: var(--green); border-radius: 4px; pa
   .x-top .r span { display: none; }
   .x-bars > div { grid-template-columns: 1fr; }
 }
+
+/* ERD (그림) */
+.x-erd2 { border: 1px solid var(--line); border-radius: 12px; background: #f8fafc; background-image: radial-gradient(#e2e8f0 1px, transparent 1px); background-size: 16px 16px; }
+.x-erd2-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.x-erd2-scroll svg { display: block; margin: 0 auto; max-width: none; }
+.x-erd2-box { fill: #fff; stroke: #cbd5e1; }
+.x-erd2-t.w .x-erd2-box { stroke: #0b63ce; stroke-width: 1.5; }
+.x-erd2-head { fill: #334155; }
+.x-erd2-t.w .x-erd2-head { fill: #0b63ce; }
+.x-erd2-t.off .x-erd2-head { fill: #e2e8f0; }
+.x-erd2-t.off { opacity: .55; }
+.x-erd2-tn { fill: #fff; font: 700 13px Consolas, monospace; }
+.x-erd2-tr { fill: #ffffffcc; font-size: 11px; font-weight: 600; }
+.x-erd2-t.off .x-erd2-tn { fill: #475569; } .x-erd2-t.off .x-erd2-tr { fill: #64748b; }
+.x-erd2-sep { stroke: #f1f5f9; }
+.x-erd2-cn { font: 12.5px Consolas, monospace; fill: #94a3b8; }
+.x-erd2-row.use .x-erd2-cn, .x-erd2-row.mod .x-erd2-cn, .x-erd2-row.add .x-erd2-cn { fill: #0f172a; font-weight: 700; }
+.x-erd2-t.off .x-erd2-cn, .x-erd2-t:not(.off) .x-erd2-row:not(.use):not(.mod):not(.add) .x-erd2-cn { fill: #64748b; }
+.x-erd2-ty { font: 11px Consolas, monospace; fill: #94a3b8; }
+.x-erd2-pk { fill: #fef3c7; stroke: #f59e0b; stroke-width: .8; }
+.x-erd2-fk { fill: #ede9fe; stroke: #8b5cf6; stroke-width: .8; }
+.x-erd2-bt { font-size: 9.5px; font-weight: 800; }
+.x-erd2-bt.pk { fill: #b45309; } .x-erd2-bt.fk { fill: #6d28d9; }
+.x-erd2-u.u-READ { fill: #eef2ff; } .x-erd2-u.u-WRITE { fill: #e0f2fe; } .x-erd2-u.u-NEW { fill: #dcfce7; }
+.x-erd2-ut { font-size: 10px; font-weight: 800; }
+.x-erd2-ut.u-READ { fill: #4f46e5; } .x-erd2-ut.u-WRITE { fill: #0369a1; } .x-erd2-ut.u-NEW { fill: #15803d; }
+.x-erd2-row.mod .x-erd2-hl { fill: #fffbeb; } .x-erd2-row.mod .x-erd2-bar { fill: #f59e0b; }
+.x-erd2-row.add .x-erd2-hl { fill: #f0fdf4; } .x-erd2-row.add .x-erd2-bar { fill: #22c55e; }
+.x-erd2-ch { font-size: 11px; fill: #92400e; }
+.x-erd2-ch .b { fill: #a8a29e; text-decoration: line-through; }
+.x-erd2-ch .a { fill: #b45309; font-weight: 700; }
+.x-erd2-rel path { stroke: #cbd5e1; stroke-width: 1.5; }
+.x-erd2-rel.on path, path.x-erd2-rel.on { stroke: #475569; stroke-width: 1.6; }
+.x-erd2-card { fill: #fff; stroke: #cbd5e1; }
+.x-erd2-cardt { font-size: 10.5px; font-weight: 700; fill: #475569; }
+.x-erd2-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 8px 12px; border-top: 1px solid var(--line); background: #fff; border-radius: 0 0 12px 12px; font-size: 12px; color: var(--muted); }
+.x-erd2-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.x-erd2-leg .lg { font-style: normal; font-size: 10px; font-weight: 800; border-radius: 4px; padding: 1px 5px; }
+.x-erd2-leg .lg.pk { background: #fef3c7; color: #b45309; } .x-erd2-leg .lg.fk { background: #ede9fe; color: #6d28d9; }
+.x-erd2-leg .lg.u-WRITE { background: #e0f2fe; color: #0369a1; }
+.x-erd2-leg .sw { width: 14px; height: 12px; border-radius: 3px; }
+.x-erd2-leg .sw.add { background: #f0fdf4; border-left: 4px solid #22c55e; } .x-erd2-leg .sw.mod { background: #fffbeb; border-left: 4px solid #f59e0b; }
+.x-erd2-legl { stroke: #475569; stroke-width: 1.5; fill: none; }
+
+/* 자동 진행 데모 */
+.x-wrap.demo { padding-bottom: 120px; }
+.x-demo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #0f172aee; color: #e2e8f0; backdrop-filter: blur(6px); box-shadow: 0 -4px 18px #0f172a33; }
+.x-demo-in { max-width: 1360px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 16px; }
+.x-demo-ctl { display: flex; gap: 6px; flex: none; }
+.x-demo .x-btn.gray { background: #1e293b; color: #e2e8f0; }
+.x-demo .x-btn.ghost { color: #94a3b8; }
+.x-demo-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.x-demo-cap { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: 13px; }
+.x-demo-cap b { color: #fff; font-size: 14px; white-space: nowrap; }
+.x-demo-tag { background: #2563eb; color: #fff; font-size: 11px; font-weight: 800; border-radius: 6px; padding: 2px 7px; white-space: nowrap; }
+.x-demo-nar { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.x-demo-seg { display: flex; gap: 3px; }
+.x-demo-seg i { flex-basis: 0; position: relative; height: 22px; border-radius: 4px; background: #1e293b; overflow: hidden; font-style: normal; }
+.x-demo-seg i em { position: absolute; inset: 0 auto 0 0; background: #3b82f6; transition: width .1s linear; }
+.x-demo-seg i.k-human em { background: #f59e0b; }
+.x-demo-seg i.k-fail em { background: #ef4444; }
+.x-demo-seg i.k-end em { background: #22c55e; }
+.x-demo-seg i.cur { box-shadow: 0 0 0 2px #fff inset; }
+.x-demo-seg i span { position: relative; display: block; font-size: 10.5px; line-height: 22px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: clip; color: #fff; padding: 0 2px; }
+.x-demo-time { flex: none; color: #94a3b8; font-size: 12px; }
+@media (max-width: 900px) {
+  .x-demo-in { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  .x-demo-mid { order: -1; flex-basis: 100%; }
+  .x-demo-seg i span { display: none; }
+  .x-demo-seg i { height: 8px; }
+  .x-demo-nar { display: none; }
+  .x-demo-time { margin-left: auto; }
+  .x-wrap.demo { padding-bottom: 130px; }
+}
+
+/* 자동 승인 동작 */
+.x-press { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+.x-press-tag { background: #fff7ed; color: var(--human); border: 1px dashed var(--human); font-size: 12px; font-weight: 800; border-radius: 6px; padding: 3px 8px; animation: x-fade .3s ease-out; }
+.x-press.on .x-btn { animation: x-glow 1s ease-in-out infinite, x-click var(--press, 2600ms) linear forwards; }
+.x-press-cur { position: absolute; right: 18px; bottom: -6px; width: 22px; height: 22px; pointer-events: none; z-index: 2;
+  background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 2l15 9-7 1.5L8.5 20z' fill='%23111827' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+  animation: x-cursor var(--press, 2600ms) ease-in-out forwards; }
+@keyframes x-cursor { 0% { transform: translate(90px, 70px); opacity: 0 } 15% { opacity: 1 } 65% { transform: translate(0, 0) } 78% { transform: translate(0, 0) scale(.8) } 88%, 100% { transform: translate(0, 0) scale(1) } }
+@keyframes x-click { 0%, 76% { transform: scale(1) } 80% { transform: scale(.92) } 88%, 100% { transform: scale(1) } }
+@keyframes x-glow { 0%, 100% { box-shadow: 0 0 0 0 #0b63ce66 } 50% { box-shadow: 0 0 0 8px #0b63ce00 } }
+@keyframes x-fade { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
+.x-btn.demo-glow { animation: x-glow 1s ease-in-out infinite; }
+
+/* 데모: 터미널 · 시험 결과가 들어오는 모습 */
+.x-term-new { animation: x-fade .35s ease-out; }
+.x-term-cur { color: #94a3b8; animation: x-blink .8s steps(2) infinite; }
+@keyframes x-blink { 50% { opacity: 0 } }
+.x-tbl tr.wait td { color: #9ca3af; }
+.x-res.run { color: var(--blue); }
+.x-loop span.run { background: var(--pill); color: var(--blue); }
+
+/* 공정 현황 첫 화면: 자동 진행 데모 안내 */
+.x-hero { display: flex; align-items: center; gap: 18px; background: linear-gradient(120deg, #0b63ce, #1e3a8a); color: #fff; border-radius: 16px; padding: 18px 22px; flex-wrap: wrap; }
+.x-hero h2 { margin: 0 0 4px; font-size: 20px; }
+.x-hero p { margin: 0; color: #dbeafe; font-size: 13.5px; line-height: 1.6; }
+.x-hero .x-flow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.x-hero .x-flow span { font-size: 11.5px; background: #ffffff22; border-radius: 6px; padding: 2px 7px; }
+.x-hero .x-flow span.h { background: #f59e0b; color: #111827; font-weight: 700; }
+.x-hero-btn { margin-left: auto; background: #fff; color: #0b63ce; border: 0; border-radius: 12px; padding: 14px 22px; font-size: 17px !important; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 14px #0003; animation: x-glow2 1.6s ease-in-out infinite; }
+@keyframes x-glow2 { 0%, 100% { box-shadow: 0 0 0 0 #ffffff88 } 50% { box-shadow: 0 0 0 10px #ffffff00 } }
+.x-top .x-auto { background: var(--blue); color: #fff; border: 0; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 900px) { .x-hero-btn { margin-left: 0; width: 100%; } .x-top .x-auto { padding: 6px 8px; font-size: 12px; } }

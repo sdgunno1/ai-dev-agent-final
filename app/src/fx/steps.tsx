@@ -1,5 +1,5 @@
 // 단계별 화면 — 그림 먼저, 설명 줄 없이
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { LIVE_TESTPLAN } from '../recorded/types'
 import type { Attempt, Check, Diff, RecRun } from '../recorded/types'
@@ -7,6 +7,8 @@ import { parseTestPlanReview } from '../liveAi'
 import { Erd, FileMap, SeqDiagram } from './diagrams'
 import { caseOf, gradeT } from './model'
 import type { Ev } from './model'
+import { pressStyle, useDemo, useDemoScroll } from './demo'
+import type { DemoState } from './demo'
 
 export function Checks({ items }: { items: Check[] }) {
   return (
@@ -146,6 +148,8 @@ function Analysis({ r }: { r: RecRun }) {
 // ── P3 설계 ──────────────────────────────────────────────
 function Design({ r }: { r: RecRun }) {
   const d = r.steps.P3!
+  const erdRef = useRef<HTMLDivElement>(null)
+  useDemoScroll(erdRef, 5000)
   return (
     <>
       {d.participants && d.sequence && (
@@ -153,16 +157,16 @@ function Design({ r }: { r: RecRun }) {
           <SeqDiagram parts={d.participants} msgs={d.sequence} />
         </Sec>
       )}
-      <div className="x-two">
-        {d.erd && (
-          <Sec title="ERD" right={<span className="x-legend"><span className="x-use u-READ">READ</span><span className="x-use u-WRITE">WRITE</span><span className="x-use u-NEW">NEW</span></span>}>
-            <Erd tables={d.erd} />
+      {d.erd && (
+        <div ref={erdRef}>
+          <Sec title="ERD">
+            <Erd tables={d.erd} issueId={r.issue.issue_id} />
           </Sec>
-        )}
-        <Sec title="파일">
-          <FileMap changes={d.changes} />
-        </Sec>
-      </div>
+        </div>
+      )}
+      <Sec title="파일">
+        <FileMap changes={d.changes} />
+      </Sec>
       <Checks items={d.checks} />
     </>
   )
@@ -214,6 +218,17 @@ function Tests({ r }: { r: RecRun }) {
   )
 }
 
+/** 승인 버튼 — 자동 진행 데모에서는 커서가 다가와 누르는 동작을 보여 준다 */
+function ApproveBtn({ label, onApprove, d }: { label: string; onApprove: () => void; d: DemoState }) {
+  return (
+    <span className={`x-press${d.approving ? ' on' : ''}`} style={pressStyle(d)}>
+      {d.approving && <span className="x-press-tag">데모: 자동 승인</span>}
+      <button className="x-btn blue" onClick={onApprove}>{label}</button>
+      {d.approving && <span className="x-press-cur" aria-hidden="true" />}
+    </span>
+  )
+}
+
 // ── G1 설계 승인 ─────────────────────────────────────────
 function GateDesign({ r, waiting, onApprove }: { r: RecRun; waiting: boolean; onApprove: () => void }) {
   const g = r.gates.find(x => x.id === 'G1')!
@@ -226,6 +241,9 @@ function GateDesign({ r, waiting, onApprove }: { r: RecRun; waiting: boolean; on
     setLive(LIVE_TESTPLAN.issue_id === r.issue.issue_id ? parseTestPlanReview(LIVE_TESTPLAN.raw, reqIds, LIVE_TESTPLAN.elapsed_ms, LIVE_TESTPLAN.called_at) : null)
   }, [r.issue.issue_id])
   const added = new Set((g.added ?? []).map(c => c.name))
+  const d = useDemo()
+  const gateRef = useRef<HTMLDivElement>(null)
+  useDemoScroll(gateRef, 'approving')
   return (
     <>
       <div className="x-big">
@@ -253,11 +271,11 @@ function GateDesign({ r, waiting, onApprove }: { r: RecRun; waiting: boolean; on
           <Checks items={[live.checks.reqIds, live.checks.numbers]} />
         </Sec>
       )}
-      <div className="x-gate-f">
+      <div className="x-gate-f" ref={gateRef}>
         {waiting ? (
           <>
             {added.size > 0 && <span className="x-note">기록: PL이 {[...(g.added ?? [])].map(c => `${c.id} “${c.desc}”`).join(', ')} 추가</span>}
-            <button className="x-btn blue" onClick={onApprove}>✓ 설계 · 목록 승인</button>
+            <ApproveBtn label="✓ 설계 · 목록 승인" onApprove={onApprove} d={d} />
           </>
         ) : (
           <span className="x-done">✓ {g.by ?? 'PL'} 승인 · {g.default}</span>
@@ -307,6 +325,13 @@ function Implement({ r, a }: { r: RecRun; a: Attempt }) {
   const [sel, setSel] = useState(0)
   useEffect(() => setSel(0), [a.n, r.issue.issue_id])
   const d = a.diffs[sel] ?? a.diffs[0]
+  const demo = useDemo()
+  const termRef = useRef<HTMLDivElement>(null)
+  useDemoScroll(termRef, 2200)
+  const all = terminalLines(r, a.n)
+  const before = terminalLines(r, a.n - 1).length
+  // 데모: 이전 시도까지의 줄은 바로, 이번 시도의 줄은 한 줄씩
+  const shownN = demo.on ? Math.min(all.length, before + Math.max(0, Math.floor((demo.t - 2600) / 900) + 1)) : all.length
   return (
     <>
       <div className="x-split">
@@ -334,11 +359,12 @@ function Implement({ r, a }: { r: RecRun; a: Attempt }) {
           </div>
         )}
       </div>
-      <div className="x-term">
+      <div className="x-term" ref={termRef}>
         <div className="h">AI 터미널</div>
-        {terminalLines(r, a.n).map(([k, t], i) => (
-          <div key={i}><span className={`k t-${k}`}>{k}</span>{t}</div>
+        {all.slice(0, shownN).map(([k, t], i) => (
+          <div key={i} className={demo.on && i >= before ? 'x-term-new' : ''}><span className={`k t-${k}`}>{k}</span>{t}</div>
         ))}
+        {shownN < all.length && <div className="x-term-cur">▍</div>}
       </div>
     </>
   )
@@ -347,30 +373,37 @@ function Implement({ r, a }: { r: RecRun; a: Attempt }) {
 // ── P6 시험 ──────────────────────────────────────────────
 function TestRun({ r, a }: { r: RecRun; a: Attempt }) {
   const max = r.meta.max_round_trips
+  const demo = useDemo()
+  const tblRef = useRef<HTMLTableElement>(null)
+  useDemoScroll(tblRef, 600)
+  // 데모: pytest 결과가 한 줄씩 들어온다
+  const nDone = demo.on ? Math.max(0, Math.floor((demo.t - 800) / 450)) : Infinity
+  const running = nDone < a.acceptance.cases.length
   return (
     <>
       <div className="x-loop">
         {Array.from({ length: max }, (_, i) => {
           const at = r.steps.P5!.attempts.find(x => x.n === i + 1)
-          const st = !at || i + 1 > a.n ? 'off' : at.passed ? 'pass' : 'fail'
-          return <span key={i} className={st}>{i + 1}차 {st === 'pass' ? '통과' : st === 'fail' ? '실패' : ''}</span>
+          const st = !at || i + 1 > a.n ? 'off' : i + 1 === a.n && running ? 'run' : at.passed ? 'pass' : 'fail'
+          return <span key={i} className={st}>{i + 1}차 {st === 'pass' ? '통과' : st === 'fail' ? '실패' : st === 'run' ? '실행 중' : ''}</span>
         })}
       </div>
       <div className="x-big">
-        <div className={a.acceptance.failed ? 'bad' : 'good'}><b>{a.acceptance.passed}/{a.acceptance.total}</b><span>인수 시험</span></div>
-        <div className={a.regression.failed ? 'bad' : 'good'}><b>{a.regression.passed}/{a.regression.total}</b><span>기존 회귀</span></div>
-        <div><b>{((a.acceptance.ms + a.regression.ms) / 1000).toFixed(1)}초</b><span>pytest</span></div>
+        <div className={running ? '' : a.acceptance.failed ? 'bad' : 'good'}><b>{running ? '⟳' : `${a.acceptance.passed}/${a.acceptance.total}`}</b><span>인수 시험</span></div>
+        <div className={running ? '' : a.regression.failed ? 'bad' : 'good'}><b>{running ? '⟳' : `${a.regression.passed}/${a.regression.total}`}</b><span>기존 회귀</span></div>
+        <div><b>{running ? '⟳' : `${((a.acceptance.ms + a.regression.ms) / 1000).toFixed(1)}초`}</b><span>pytest</span></div>
       </div>
-      <table className="x-tbl">
+      <table className="x-tbl" ref={tblRef}>
         <thead><tr><th>케이스</th><th>시험</th><th>결과</th></tr></thead>
         <tbody>
-          {a.acceptance.cases.map(c => {
+          {a.acceptance.cases.map((c, i) => {
             const tc = caseOf(r, c.name)
+            const shown = i < nDone
             return (
-              <tr key={c.name} className={c.outcome === 'passed' ? '' : 'bad'}>
+              <tr key={c.name} className={!shown ? 'wait' : c.outcome === 'passed' ? '' : 'bad'}>
                 <td><b className={tc?.by === 'human' ? 'x-pid' : 'x-cid'}>{tc?.id}</b></td>
-                <td>{tc?.desc}{c.message && <div className="mono x-err">{c.message.replace('AssertionError: ', '')}</div>}</td>
-                <td><span className={`x-res ${c.outcome === 'passed' ? 'pass' : 'fail'}`}>{c.outcome === 'passed' ? '통과' : '실패'}</span></td>
+                <td>{tc?.desc}{shown && c.message && <div className="mono x-err">{c.message.replace('AssertionError: ', '')}</div>}</td>
+                <td>{shown ? <span className={`x-res ${c.outcome === 'passed' ? 'pass' : 'fail'}`}>{c.outcome === 'passed' ? '통과' : '실패'}</span> : <span className="x-res run">{i === nDone ? '실행 중' : '대기'}</span>}</td>
               </tr>
             )
           })}
@@ -422,6 +455,9 @@ function GateDeploy({ r, waiting, done, onApprove }: { r: RecRun; waiting: boole
   const last = at[at.length - 1]
   const blocked = at.reduce((n, a) => n + a.writes.filter(w => !w.allowed).length, 0)
   const files = r.steps.P7!.diffs
+  const d = useDemo()
+  const gateRef = useRef<HTMLDivElement>(null)
+  useDemoScroll(gateRef, 'approving')
   return (
     <>
       <div className="x-big five">
@@ -434,9 +470,9 @@ function GateDeploy({ r, waiting, done, onApprove }: { r: RecRun; waiting: boole
       <Sec title="요청자 답변 초안">
         <p className="x-answer">{r.answer}</p>
       </Sec>
-      <div className="x-gate-f">
+      <div className="x-gate-f" ref={gateRef}>
         {waiting ? (
-          <button className="x-btn blue" onClick={onApprove}>🚀 배포 승인</button>
+          <ApproveBtn label="🚀 배포 승인" onApprove={onApprove} d={d} />
         ) : (
           <span className="x-done">✓ PL 배포 승인 · {r.gates.find(g => g.id === 'G4')?.default}{done ? ' · 답변 발송' : ''}</span>
         )}

@@ -7,6 +7,8 @@ import type { Progress } from './fx/Detail'
 import { AllRequests, Intake, Measure, Status } from './fx/Pages'
 import { eventsOf, isGate, startPos } from './fx/model'
 import V1App from './V1App'
+import AutoPlay from './fx/autoplay'
+import { DEMO_ID } from './fx/demo'
 import './fx/fx.css'
 
 type Page = 'status' | 'intake' | 'all' | 'measure'
@@ -16,6 +18,8 @@ export default function App() {
   const [page, setPage] = useState<Page>('status')
   const [detail, setDetail] = useState<string | null>(null)
   const [v1, setV1] = useState(false)
+  // 주소 끝이 #auto 이면 바로 자동 진행 데모
+  const [auto, setAuto] = useState(() => window.location.hash === '#auto')
   const [runs, setRuns] = useState<RecRun[]>(RUNS)
   const [prog, setProg] = useState<Record<string, Progress>>(() =>
     Object.fromEntries(
@@ -28,6 +32,16 @@ export default function App() {
     ),
   )
   if (v1) return <V1App onExit={() => setV1(false)} />
+  const demoRun = runs.find(r => r.issue.issue_id === DEMO_ID)
+  const startAuto = () => {
+    setAuto(true)
+    window.scrollTo(0, 0)
+  }
+  const stopAuto = () => {
+    setAuto(false)
+    if (window.location.hash === '#auto') history.replaceState(null, '', window.location.pathname + window.location.search)
+    window.scrollTo(0, 0)
+  }
 
   const open = (id: string) => {
     setDetail(id)
@@ -36,6 +50,7 @@ export default function App() {
   const go = (p: Page) => {
     setPage(p)
     setDetail(null)
+    setAuto(false)
     window.scrollTo(0, 0)
   }
   const run = detail ? runs.find(r => r.issue.issue_id === detail) : undefined
@@ -46,18 +61,21 @@ export default function App() {
         <div className="x-logo">AI 개발 공정 에이전트</div>
         <nav>
           {NAV.map(([p, l]) => (
-            <button key={p} className={page === p && !detail ? 'on' : page === p ? 'on soft' : ''} onClick={() => go(p)}>{l}</button>
+            <button key={p} className={page === p && !detail && !auto ? 'on' : page === p ? 'on soft' : ''} onClick={() => go(p)}>{l}</button>
           ))}
         </nav>
         <div className="r">
+          {!auto && demoRun && <button className="x-auto" onClick={startAuto}>▶ 자동 진행</button>}
           <button className="x-v1" onClick={() => setV1(true)} title="중간 발표 버전">v1</button>
           <span>관리자</span>
         </div>
       </header>
-      {run ? (
+      {auto && demoRun ? (
+        <AutoPlay key="auto" r={demoRun} onExit={stopAuto} />
+      ) : run ? (
         <Detail r={run} prog={prog[run.issue.issue_id]} setProg={p => setProg(s => ({ ...s, [run.issue.issue_id]: p }))} back={() => go(page === 'intake' ? 'status' : page)} />
       ) : page === 'status' ? (
-        <Status runs={runs} prog={prog} open={open} />
+        <Status runs={runs} prog={prog} open={open} onAuto={demoRun ? startAuto : undefined} />
       ) : page === 'all' ? (
         <AllRequests runs={runs} prog={prog} open={open} />
       ) : page === 'intake' ? (

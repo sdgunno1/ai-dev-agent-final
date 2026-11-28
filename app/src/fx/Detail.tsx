@@ -1,5 +1,7 @@
 // 요청 상세 — 지금 필요한 일 · 단계 표시줄 · 단계 화면 · 확인할 일 · 실행 로그 · 공정 챗봇
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { useDemo } from './demo'
 import type { RecRun } from '../recorded/types'
 import Chat, { MiniSeq } from './Chat'
 import { CaseList, StepBody, stepHead } from './steps'
@@ -8,7 +10,8 @@ import type { Ev, Key } from './model'
 
 export interface Progress { pos: number; approved: number[] }
 
-export default function Detail({ r, prog, setProg, back }: { r: RecRun; prog: Progress; setProg: (p: Progress) => void; back: () => void }) {
+export default function Detail({ r, prog, setProg, back, demoBar }: { r: RecRun; prog: Progress; setProg: (p: Progress) => void; back: () => void; demoBar?: ReactNode }) {
+  const demo = useDemo()
   const events = eventsOf(r)
   const { pos } = prog
   const cur = events[pos - 1]
@@ -34,7 +37,10 @@ export default function Detail({ r, prog, setProg, back }: { r: RecRun; prog: Pr
     return { s: 'done', idx }
   }
   const nowName = cur.key === 'END' ? '완료 · 답변 발송' : cur.key === 'G0' ? '사람 처리 · 인사 · 보안 담당' : `${NODE[cur.key].label} · ${NODE[cur.key].actor}`
-  const h = stepHead(r, view)
+  const h0 = stepHead(r, view)
+  // 데모: 결과가 나오기 전에는 실패 · 통과 표시를 미리 보이지 않는다
+  const early = demo.on && sel === pos - 1 && (view.key === 'P5' || (view.key === 'P6' && demo.t < 4300))
+  const h = early ? { ...h0, warn: undefined, good: undefined } : h0
   const viewKey = view.key === 'END' ? 'G4' : view.key === 'G0' ? 'P2' : view.key
   const latest = lastCheck(r, shown)
   const results = latest ? new Map(latest.acceptance.cases.map(c => [c.name, c.outcome])) : undefined
@@ -60,9 +66,10 @@ export default function Detail({ r, prog, setProg, back }: { r: RecRun; prog: Pr
     )
 
   return (
-    <div className="x-wrap">
+    <div className={`x-wrap${demoBar ? ' demo' : ''}`}>
+      {demoBar}
       <div className="x-col x-head">
-        <button className="x-back" onClick={back}>‹ 공정 현황</button>
+        <button className="x-back" onClick={back}>{demoBar ? '✕ 데모 끝내기' : '‹ 공정 현황'}</button>
         <div>
           <div className="x-meta">{r.issue.issue_id} · 등급 {g.t} ({g.label}) · {TYPE_KO[r.issue.type] ?? r.issue.type} · {deptOf(r)}</div>
           <h1>{r.issue.title}</h1>
@@ -75,11 +82,11 @@ export default function Detail({ r, prog, setProg, back }: { r: RecRun; prog: Pr
           <b className={blocked || cur.key === 'G0' ? 'human' : ''}>{nowName}</b>
           <span className="s">사람 개입 {st.human}회 · AI {st.ai}단계 · 자가 수정 {st.fixes}회</span>
           {blocked ? (
-            <button className="x-btn blue" onClick={approve}>✓ {NODE[cur.key].label}</button>
-          ) : pos < events.length ? (
+            <button className={`x-btn blue${demo.approving ? ' demo-glow' : ''}`} onClick={approve}>✓ {NODE[cur.key].label}</button>
+          ) : demoBar ? null : pos < events.length ? (
             <button className="x-btn gray" onClick={next} title="녹화된 다음 단계 재생">▶ 다음</button>
           ) : null}
-          <button className="x-btn ghost" onClick={restart} title="처음부터">↺</button>
+          {!demoBar && <button className="x-btn ghost" onClick={restart} title="처음부터">↺</button>}
         </div>
 
         <div className="x-card">
@@ -133,7 +140,7 @@ export default function Detail({ r, prog, setProg, back }: { r: RecRun; prog: Pr
           <h3>확인할 일</h3>
           <div className="x-card">
             {blocked ? (
-              <div className="x-human"><b>{NODE[cur.key].label}이 필요합니다</b> <button className="x-btn blue sm" onClick={approve}>✓ 승인</button></div>
+              <div className="x-human"><b>{NODE[cur.key].label}이 필요합니다</b> <button className={`x-btn blue sm${demo.approving ? ' demo-glow' : ''}`} onClick={approve}>✓ 승인</button></div>
             ) : cur.key === 'G0' ? (
               <div className="x-human stop"><b>사람 처리 대상입니다</b> · 인사 · 보안 담당 검토</div>
             ) : (

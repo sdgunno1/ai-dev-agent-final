@@ -16,10 +16,22 @@ function nowOf(r: RecRun, p: Progress) {
   return { text: `${NODE[cur.key].label}${waiting ? ' 대기' : ''}`, who: waiting ? 'human' : NODE[cur.key].kind, idx }
 }
 
-export function Status({ runs, prog, open }: { runs: RecRun[]; prog: Record<string, Progress>; open: (id: string) => void }) {
+export function Status({ runs, prog, open, onAuto }: { runs: RecRun[]; prog: Record<string, Progress>; open: (id: string) => void; onAuto?: () => void }) {
   const groups: [string, string][] = [['human', '사람 차례'], ['ai', 'AI 진행 중'], ['done', '완료']]
   return (
     <div className="x-page">
+      {onAuto && (
+        <div className="x-hero">
+          <div>
+            <h2>요청 한 건이 접수부터 완료까지 스스로 진행됩니다</h2>
+            <p>ISSUE-1051 기록을 자동 재생 · 사람 승인 2회는 데모에서 자동으로 누릅니다 · 약 80초</p>
+            <div className="x-flow">
+              {NODES.map(n => <span key={n.key} className={n.kind === 'human' ? 'h' : ''}>{n.label}</span>)}
+            </div>
+          </div>
+          <button className="x-hero-btn" onClick={onAuto}>▶ 자동 진행 보기</button>
+        </div>
+      )}
       <div className="x-kpis">
         {groups.map(([k, l]) => (
           <div key={k} className={`x-kpi w-${k}`}>
