@@ -42,7 +42,7 @@
 .x-now .s { margin-left: auto; color: var(--muted); font-size: 13px; }
 
 /* 단계 표시줄 */
-.x-stepper { display: flex; align-items: flex-start; overflow-x: auto; padding: 6px 0 4px; }
+.x-stepper { display: flex; align-items: flex-start; overflow-x: auto; padding: 12px 0 4px; }
 .x-st { flex: 1 0 76px; display: flex; flex-direction: column; align-items: center; position: relative; text-align: center; font-size: 13px; font-weight: 600; border: 0; background: none; padding: 0; color: var(--ink); }
 .x-st:disabled { cursor: default; color: var(--muted); }
 .x-st::before { content: ''; position: absolute; top: 19px; left: -50%; width: 100%; height: 3px; background: var(--line); z-index: 0; }
@@ -406,3 +406,12 @@ mark.x-pii-ok { background: #e6f4ea; color: var(--green); border-radius: 4px; pa
 @keyframes x-glow2 { 0%, 100% { box-shadow: 0 0 0 0 #ffffff88 } 50% { box-shadow: 0 0 0 10px #ffffff00 } }
 .x-top .x-auto { background: var(--blue); color: #fff; border: 0; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 @media (max-width: 900px) { .x-hero-btn { margin-left: 0; width: 100%; } .x-top .x-auto { padding: 6px 8px; font-size: 12px; } }
+
+/* spinning ring on the current / waiting step */
+.x-st i { position: relative; }
+.x-st.cur i::after, .x-st.wait i::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid transparent; animation: x-spin 1s linear infinite; pointer-events: none; }
+.x-st.cur i::after { border-top-color: var(--blue); border-right-color: var(--blue); }
+.x-st.wait i::after { border-top-color: var(--human); border-left-color: var(--human); animation-duration: 1.6s; }
+.x-st.cur i b.x-spin-glyph { display: inline-block; animation: x-spin 1.2s linear infinite; font-weight: 700; }
+@keyframes x-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .x-st.cur i::after, .x-st.wait i::after, .x-st.cur i b.x-spin-glyph { animation-duration: 4s; } }

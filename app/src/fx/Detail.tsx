@@ -97,7 +97,7 @@ export default function Detail({ r, prog, setProg, back, demoBar }: { r: RecRun;
               const sub = ns.s === 'stop' ? '중단' : ns.s === 'cur' && n.kind === 'ai' ? 'AI 진행 중' : ns.s === 'wait' ? '승인 대기' : tries > 1 ? `${tries}회` : n.sub
               return (
                 <button key={n.key} className={`x-st ${ns.s} ${n.kind} ${viewKey === n.key ? 'sel' : ''}`} disabled={ns.idx < 0} onClick={() => setSel(ns.idx)}>
-                  <i>{ns.s === 'done' ? '✓' : ns.s === 'cur' ? '⟳' : ns.s === 'stop' ? '–' : i + 1}</i>
+                  <i>{ns.s === 'done' ? '✓' : ns.s === 'cur' ? <b className="x-spin-glyph">⟳</b> : ns.s === 'stop' ? '–' : i + 1}</i>
                   <span>{n.label}</span>
                   {sub && <small>{sub}</small>}
                 </button>
