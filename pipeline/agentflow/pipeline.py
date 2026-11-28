@@ -186,7 +186,7 @@ def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path,
     g1 = human.get("G1", {})
     added = []
     for k, c in enumerate(g1.get("add_cases", [])):
-        # 사람이 추가한 케이스도 시험 파일에는 테스트 작성 역할이 넣는다 (코딩 역할은 여전히 읽기만)
+        # 사람이 추가한 케이스도 테스트 파일에는 테스트 작성 역할이 넣는다 (코딩 역할은 여전히 읽기만)
         path = test_files[0]
         ws.write("test_writer", path, ws.read(path) + c["code"])
         added.append({"name": c["name"], "covers": c["covers"], "desc": c["desc"], "id": f"P{k + 1}", "by": "human"})
@@ -202,7 +202,7 @@ def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path,
     out["gates"].append({"id": "G1", "name": "설계 · 테스트 목록 승인", "after": "P4", "items": g1_items,
                          "default": g1.get("comment", "테스트 케이스 목록 확인, 승인"), "by": g1.get("by", "PL"),
                          "added": added})
-    rec.log("G1", "사람(PL)", "설계 · 시험 목록 확인 후 승인" + (f" · 케이스 {len(added)}건 추가" if added else ""))
+    rec.log("G1", "사람(PL)", "설계 · 테스트 목록 확인 후 승인" + (f" · 케이스 {len(added)}건 추가" if added else ""))
 
     # P5/P6 코딩 ↔ 검사 왕복 ---------------------------------------------------
     regression = ["tests/test_basic.py"]

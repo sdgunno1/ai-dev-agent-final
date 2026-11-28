@@ -88,18 +88,18 @@ def main():
             ("접수", "05_접수", "접수 — 요청 원문의 개인정보(빨강)를 가린 내용(초록)만 AI에 전달"),
             ("AI 분석", "06_AI분석", "AI 분석 — 요구사항 R1~R3 ↔ 수용 기준, 등급(AI 판단 → 규칙 하한 → 최종)"),
             ("설계", "07_설계", "설계 — 시퀀스 다이어그램(화면 → API → 서비스 → 테이블) · ERD(PK/FK · READ/WRITE · 변경 컬럼 이전→이후 · 1:1/1:N) · 파일 지도, 레포 대조"),
-            ("시험 작성", "08_시험작성", "시험 작성 — 요구사항별 시험 케이스(C1~, 사람 추가 P1), 변경 전 코드에서 실패 확인"),
-            ("설계 승인", "09_설계승인", "설계 승인 — 사람이 설계와 시험 목록 확인, PL이 경계 케이스 P1 추가 후 승인"),
-            ("구현", "10_구현1차_차단", "구현 1차 — 변경 파일 · diff · AI 터미널(시험 파일 수정 시도 BLOCK)"),
+            ("테스트 작성", "08_테스트작성", "테스트 작성 — 요구사항별 테스트 케이스(C1~, 사람 추가 P1), 변경 전 코드에서 실패 확인"),
+            ("설계 승인", "09_설계승인", "설계 승인 — 사람이 설계와 테스트 목록 확인, PL이 경계 케이스 P1 추가 후 승인"),
+            ("구현", "10_구현1차_차단", "구현 1차 — 변경 파일 · diff · AI 터미널(테스트 파일 수정 시도 BLOCK)"),
         ]:
             step(page, label)
             shot(page, name, cap, {"": ".x-step"})
         nxt(page)
-        shot(page, "11_시험1차_실패", "시험 1차 — pytest 실제 실행: 인수 3/7 → 구현으로 되돌림 (1/3)", {"": ".x-step"})
+        shot(page, "11_테스트1차_실패", "테스트 1차 — pytest 실제 실행: 인수 3/7 → 구현으로 되돌림 (1/3)", {"": ".x-step"})
         nxt(page)
         shot(page, "12_구현2차_자가수정", "구현 2차 — 실패 원인을 받아 스스로 고침 (FIX), 16일째부터 감액", {"": ".x-step"})
         nxt(page)
-        shot(page, "13_시험2차_통과", "시험 2차 — 인수 7/7 · 기존 회귀 6/6 통과 (사람 추가 P1 포함)", {"": ".x-step"})
+        shot(page, "13_테스트2차_통과", "테스트 2차 — 인수 7/7 · 기존 회귀 6/6 통과 (사람 추가 P1 포함)", {"": ".x-step"})
         nxt(page)
         shot(page, "14_AI리뷰", "AI 리뷰 — 지적한 코드 줄을 실제 코드에서 확인, 실행기 사실 확인", {"": ".x-step"})
         nxt(page)
@@ -108,10 +108,10 @@ def main():
         shot(page, "16_완료", "배포 승인 완료 — 단계 모두 완료, 실행 로그", {"": ".x-wrap"})
 
         # 챗봇: 녹화 답변 + 지시서 + 그림
-        step(page, "시험")
+        step(page, "테스트")
         page.locator(".x-tabs button", has_text="1차").click()
         page.wait_for_timeout(200)
-        page.fill(".x-box textarea", "반일만 있는 출장도 시험에 넣어 줘")
+        page.fill(".x-box textarea", "반일만 있는 출장도 테스트에 넣어 줘")
         page.locator(".x-box .x-btn", has_text="지시서로").click()
         page.locator(".x-box .x-btn", has_text="그림으로").click()
         page.wait_for_timeout(300)
@@ -130,7 +130,7 @@ def main():
              {"": ".x-wrap"})
 
         nav(page, "측정 결과")
-        shot(page, "22_측정결과", "측정 결과 — 인수 · 회귀 · 숨은 시험, 차단 · 사람 추가 케이스, 실제 사내 실험 요약(수치만)", {"": ".x-page"})
+        shot(page, "22_측정결과", "측정 결과 — 인수 · 회귀 · 숨은 테스트, 차단 · 사람 추가 케이스, 실제 사내 실험 요약(수치만)", {"": ".x-page"})
 
         # 자동 진행 데모: 첫 화면 버튼 → 재생 중 (2배속으로 빨리 감기)
         nav(page, "공정 현황")
@@ -139,14 +139,14 @@ def main():
         page.wait_for_selector(".x-rerun.ok", timeout=120000)
         page.wait_for_timeout(300)
         page.screenshot(path=str(OUT / "27_자동진행_챗봇지시.png"))
-        captions.append(("27_자동진행_챗봇지시.png", "자동 진행 데모 — 설계 승인 단계에서 사람이 공정 챗봇에 지시를 입력 → [지시서로] → 지시서 확인(데모: 자동) → 시험 작성이 다시 실행되어 P1 케이스가 목록에 들어옴 (설계 승인 기록과 같은 내용)"))
+        captions.append(("27_자동진행_챗봇지시.png", "자동 진행 데모 — 설계 승인 단계에서 사람이 공정 챗봇에 지시를 입력 → [지시서로] → 지시서 확인(데모: 자동) → 테스트 작성이 다시 실행되어 P1 케이스가 목록에 들어옴 (설계 승인 기록과 같은 내용)"))
         page.wait_for_function("document.querySelectorAll('.x-diff pre .add.done').length >= 6 && !!document.querySelector('.x-diff pre .add.typing')", timeout=120000, polling=50)
         page.screenshot(path=str(OUT / "28_자동진행_코드스트림.png"))
-        captions.append(("28_자동진행_코드스트림.png", "자동 진행 데모 — 구현 1차: 코딩 AI가 쓰는 코드가 한 글자씩 들어오고(커서), 다 쓴 줄은 초록으로 바뀜 · 이어서 시험 파일 쓰기 시도는 차단"))
+        captions.append(("28_자동진행_코드스트림.png", "자동 진행 데모 — 구현 1차: 코딩 AI가 쓰는 코드가 한 글자씩 들어오고(커서), 다 쓴 줄은 초록으로 바뀜 · 이어서 테스트 파일 쓰기 시도는 차단"))
         page.wait_for_function("document.querySelector('.x-demo-cap b')?.textContent.includes('구현 2차')", timeout=120000)
         page.wait_for_timeout(2400)
         page.screenshot(path=str(OUT / "24_자동진행_구현2차.png"))
-        captions.append(("24_자동진행_구현2차.png", "자동 진행 데모 — 시험 1차 실패 후 코딩 AI가 바뀐 줄만 다시 씀(2차), 오른쪽 공정 챗봇에는 사람의 질문 '왜 시험이 실패했어?'와 녹화 답변(인용 줄 allowance.py:20 확인 ✓)이 남아 있음 (아래 재생 막대: 단계별 진행)"))
+        captions.append(("24_자동진행_구현2차.png", "자동 진행 데모 — 테스트 1차 실패 후 코딩 AI가 바뀐 줄만 다시 씀(2차), 오른쪽 공정 챗봇에는 사람의 질문 '왜 테스트가 실패했어?'와 녹화 답변(인용 줄 allowance.py:20 확인 ✓)이 남아 있음 (아래 재생 막대: 단계별 진행)"))
         page.wait_for_function("document.querySelector('.x-demo-cap b')?.textContent.includes('배포 승인')", timeout=120000)
         page.wait_for_selector(".x-press.on", timeout=20000)
         page.wait_for_timeout(500)
