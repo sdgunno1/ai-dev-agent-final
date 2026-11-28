@@ -490,12 +490,12 @@ function checkApi(issue: AiIssue, reqs: ApiRequest[]): Check {
   const apiIds = ids.filter((_, i) => !UI_AC.test(issue.ac[i]))
   const ui = ids.length - apiIds.length
   if (!reqs.length) return { pass: false, detail: 'API 테스트 요청이 없음' }
-  if (!apiIds.length) return { pass: true, detail: `요청 ${reqs.length}건 · 수용 기준이 모두 화면 기준이라 화면 시험으로 확인` }
+  if (!apiIds.length) return { pass: true, detail: `요청 ${reqs.length}건 · 수용 기준이 모두 화면 기준이라 화면 테스트로 확인` }
   const covered = apiIds.filter(id => reqs.some(r => r.ac.includes(id)))
   const missing = apiIds.filter(id => !covered.includes(id))
   return {
     pass: missing.length === 0,
-    detail: `API로 확인할 수용 기준 ${covered.length}/${apiIds.length} 포함${ui ? ` · 화면 기준 ${ui}개는 화면 시험` : ''}${missing.length ? ` · 빠짐 ${missing.join(', ')}` : ''}`,
+    detail: `API로 확인할 수용 기준 ${covered.length}/${apiIds.length} 포함${ui ? ` · 화면 기준 ${ui}개는 화면 테스트` : ''}${missing.length ? ` · 빠짐 ${missing.join(', ')}` : ''}`,
   }
 }
 

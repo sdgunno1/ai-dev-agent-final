@@ -168,10 +168,10 @@ export function Measure() {
   const blocked = RUNS.reduce((n, r) => n + (r.steps.P5?.attempts ?? []).reduce((m, a) => m + a.writes.filter(w => !w.allowed).length, 0), 0)
   const human = RUNS.reduce((n, r) => n + (r.steps.P4?.cases.filter(c => c.by === 'human').length ?? 0), 0)
   const kpi: [string, string][] = [
-    [`${sum(r => last(r).acceptance.passed)}/${sum(r => last(r).acceptance.total)}`, '인수 시험'],
+    [`${sum(r => last(r).acceptance.passed)}/${sum(r => last(r).acceptance.total)}`, '인수 테스트'],
     [`${sum(r => last(r).regression.passed)}/${sum(r => last(r).regression.total)}`, '기존 회귀'],
-    [`${sum(r => r.hidden?.passed ?? 0)}/${sum(r => r.hidden?.total ?? 0)}`, '숨은 시험'],
-    [`${blocked}건`, '시험 수정 차단'],
+    [`${sum(r => r.hidden?.passed ?? 0)}/${sum(r => r.hidden?.total ?? 0)}`, '숨은 테스트'],
+    [`${blocked}건`, '테스트 수정 차단'],
     [`${human}건`, '사람이 추가한 케이스'],
     [`${SELFTEST.passed}/${SELFTEST.total}`, '자체 테스트'],
   ]
@@ -182,7 +182,7 @@ export function Measure() {
       </div>
       <div className="x-card">
         <table className="x-tbl">
-          <thead><tr><th>요청</th><th>등급 AI → 최종</th><th>구현 ↔ 시험</th><th>인수</th><th>회귀</th><th>숨은 시험</th><th>결과</th></tr></thead>
+          <thead><tr><th>요청</th><th>등급 AI → 최종</th><th>구현 ↔ 테스트</th><th>인수</th><th>회귀</th><th>숨은 테스트</th><th>결과</th></tr></thead>
           <tbody>
             {RUNS.map(r => {
               const a = r.steps.P5 ? last(r) : null

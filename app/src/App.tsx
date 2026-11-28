@@ -89,7 +89,7 @@ export default function App() {
       ) : (
         <Measure />
       )}
-      <footer className="x-foot">AI 단계 응답: <span className="x-tag rec">녹화</span> 미리 기록한 응답 · 시험 실행 · 변경 · 차단은 실제 실행 결과 · 챗봇 질문은 <span className="x-tag ai">실제 AI</span> (키 없는 무료 공개 API) · 모든 요청 · 인물은 가상 데이터</footer>
+      <footer className="x-foot">AI 단계 응답: <span className="x-tag rec">녹화</span> 미리 기록한 응답 · 테스트 실행 · 변경 · 차단은 실제 실행 결과 · 챗봇 질문은 <span className="x-tag ai">실제 AI</span> (키 없는 무료 공개 API) · 모든 요청 · 인물은 가상 데이터</footer>
     </div>
   )
 }

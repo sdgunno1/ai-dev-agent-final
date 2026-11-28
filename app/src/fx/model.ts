@@ -10,10 +10,10 @@ export const NODES: { key: Key; label: string; kind: Kind; actor: string; sub?: 
   { key: 'P1', label: '접수', kind: 'auto', actor: '실행기', sub: '개인정보 가림' },
   { key: 'P2', label: 'AI 분석', kind: 'ai', actor: '분석 AI' },
   { key: 'P3', label: '설계', kind: 'ai', actor: '설계 AI' },
-  { key: 'P4', label: '시험 작성', kind: 'ai', actor: '시험 AI', sub: '코딩 전' },
+  { key: 'P4', label: '테스트 작성', kind: 'ai', actor: '테스트 AI', sub: '코딩 전' },
   { key: 'G1', label: '설계 승인', kind: 'human', actor: '사람', sub: '목록 확인' },
   { key: 'P5', label: '구현', kind: 'ai', actor: '코딩 AI' },
-  { key: 'P6', label: '시험', kind: 'auto', actor: '실행기 · pytest' },
+  { key: 'P6', label: '테스트', kind: 'auto', actor: '실행기 · pytest' },
   { key: 'P7', label: 'AI 리뷰', kind: 'ai', actor: '리뷰 AI' },
   { key: 'G4', label: '배포 승인', kind: 'human', actor: '사람' },
 ]

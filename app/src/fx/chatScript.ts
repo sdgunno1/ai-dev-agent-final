@@ -1,5 +1,5 @@
 // 자동 진행 데모의 공정 챗봇 장면 — 사람이 묻고(녹화 답변) 지시하는(지시서) 모습을 시간의 함수로 그린다
-// 내용은 녹화 기록에서만 가져온다: 질문 · 답변 · 인용 줄 = r.chat, 지시 결과 = 설계 승인 때 사람이 더한 시험 케이스
+// 내용은 녹화 기록에서만 가져온다: 질문 · 답변 · 인용 줄 = r.chat, 지시 결과 = 설계 승인 때 사람이 더한 테스트 케이스
 import type { RecRun, TCase } from '../recorded/types'
 import type { Key } from './model'
 import type { ChatPlay, DemoState } from './demo'
@@ -8,7 +8,7 @@ export type SceneId = 'order' | 'ask'
 export interface SceneDef { id: SceneId; key: Key; n?: number; at: number }
 
 /** 지시 문장 — 녹화된 설계 승인 기록(16일 정확히 경계 추가)과 같은 뜻 */
-const ORDER_TEXT = '16일 딱 맞는 출장도 경계 시험으로 넣어줘'
+const ORDER_TEXT = '16일 딱 맞는 출장도 경계 테스트로 넣어줘'
 
 export function scenesFor(r: RecRun): SceneDef[] {
   const out: SceneDef[] = []
@@ -70,12 +70,12 @@ function askView(r: RecRun, ct: number): DemoChatView {
   const q = [...s.it.q]
   const msgs: DemoMsg[] = []
   let input = ''
-  let caption = '사람이 공정 챗봇에 묻습니다 — 시험이 왜 실패했나요?'
+  let caption = '사람이 공정 챗봇에 묻습니다 — 테스트가 왜 실패했나요?'
   if (ct < s.sent) input = q.slice(0, Math.max(0, Math.floor((ct - TYPE0) / ASK_CH))).join('')
   else msgs.push({ id: 'ask-q', role: 'u', text: s.it.q })
   if (ct >= s.sent && ct < s.stream) {
     msgs.push({ id: 'ask-a', role: 'a', tag: 'rec', thinking: true })
-    caption = '챗봇이 이 단계의 시험 결과와 코드를 찾는 중'
+    caption = '챗봇이 이 단계의 테스트 결과와 코드를 찾는 중'
   }
   if (ct >= s.stream) {
     const n = Math.min(s.tokens.length, Math.floor((ct - s.stream) / TOKEN_MS) * 2 + 1)
@@ -94,14 +94,14 @@ function orderView(r: RecRun, ct: number): DemoChatView {
   const c = addedCase(r)!
   const msgs: DemoMsg[] = []
   let input = ''
-  let caption = '사람이 공정 챗봇에 지시합니다 — 경계 시험 하나 더'
+  let caption = '사람이 공정 챗봇에 지시합니다 — 경계 테스트 하나 더'
   if (ct < s.doc) input = [...ORDER_TEXT].slice(0, Math.max(0, Math.floor((ct - TYPE0) / ORDER_CH))).join('')
   if (ct >= s.docPress) caption = '[지시서로] — 대상 단계와 바뀔 내용을 지시서로 정리합니다'
   if (ct >= s.doc) {
     msgs.push({ id: 'order-q', role: 'u', text: ORDER_TEXT })
     msgs.push({
       id: 'order-doc', role: 'a', tag: 'doc',
-      order: { target: '시험 작성', text: ORDER_TEXT, change: `${c.id} 추가 · ${c.desc} (${c.covers.join(', ')})`, phase: ct < s.confirm ? 'wait' : ct < s.delivered ? 'press' : 'sent' },
+      order: { target: '테스트 작성', text: ORDER_TEXT, change: `${c.id} 추가 · ${c.desc} (${c.covers.join(', ')})`, phase: ct < s.confirm ? 'wait' : ct < s.delivered ? 'press' : 'sent' },
     })
   }
   if (ct >= s.confirm && ct < s.delivered) caption = '데모: 자동 확인 — 실제 운영에서는 사람이 이 버튼을 누릅니다'
@@ -110,9 +110,9 @@ function orderView(r: RecRun, ct: number): DemoChatView {
     const done = ct >= s.rerunDone
     msgs.push({
       id: 'order-log', role: 'a', tag: 'log', running: !done,
-      text: done ? `시험 작성 다시 실행 → ${c.id} 추가 · 변경 전 코드에서 ${red?.outcome === 'failed' ? '실패 확인' : red?.outcome ?? '실행'}` : '시험 AI가 시험 작성을 다시 실행하는 중',
+      text: done ? `테스트 작성 다시 실행 → ${c.id} 추가 · 변경 전 코드에서 ${red?.outcome === 'failed' ? '실패 확인' : red?.outcome ?? '실행'}` : '테스트 AI가 테스트 작성을 다시 실행하는 중',
     })
-    caption = `시험 작성 단계가 다시 실행되어 ${c.id} 케이스가 시험 목록에 들어갑니다`
+    caption = `테스트 작성 단계가 다시 실행되어 ${c.id} 케이스가 테스트 목록에 들어갑니다`
   }
   return { msgs, input, typing: ct >= TYPE0 && ct < s.doc, press: ct >= s.docPress && ct < s.doc ? 'doc' : null, caption }
 }
@@ -130,13 +130,13 @@ export function chatView(r: RecRun, c: ChatPlay): DemoChatView {
   return { ...v, msgs: [...msgs, ...v.msgs] }
 }
 
-/** 지시서가 반영되어 사람 추가 케이스가 시험 목록에 들어갔는지 (데모가 아니면 기록 그대로) */
+/** 지시서가 반영되어 사람 추가 케이스가 테스트 목록에 들어갔는지 (데모가 아니면 기록 그대로) */
 export function instructed(d: DemoState) {
   if (!d.on) return true
   return d.chat.done.includes('order') || (d.chat.cur === 'order' && d.chat.ct >= orderTimes().rerunDone)
 }
 
-/** 지시서 때문에 시험 작성 단계가 다시 실행되는 중인지 */
+/** 지시서 때문에 테스트 작성 단계가 다시 실행되는 중인지 */
 export function rerunning(d: DemoState) {
   const s = orderTimes()
   return d.on && d.chat.cur === 'order' && d.chat.ct >= s.rerun && d.chat.ct < s.rerunDone

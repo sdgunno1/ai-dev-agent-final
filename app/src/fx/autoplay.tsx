@@ -29,9 +29,9 @@ function narration(r: RecRun, e: Ev): string {
     case 'P1': return `실행기가 요청 원문의 개인정보 ${r.steps.P1.findings.length}건을 가린 뒤 AI에 넘깁니다`
     case 'P2': return `분석 AI가 요구사항 ${r.steps.P2.requirements.length}개와 등급을 정하고, 규칙 하한과 비교합니다`
     case 'P3': return '설계 AI가 시퀀스 · ERD · 바꿀 파일을 그리고, 실행기가 실제 코드와 대조합니다'
-    case 'P4': return `시험 AI가 코딩 전에 인수 시험 ${r.steps.P4?.cases.filter(c => c.by !== 'human').length ?? 0}건을 쓰고, 변경 전 코드에서 실패하는지 확인합니다`
-    case 'G1': return '사람(PL)이 설계와 시험 목록을 확인하고 경계 케이스를 더해 승인합니다'
-    case 'P5': return e.n === 1 ? '코딩 AI가 구현합니다 — 시험 파일을 고치려는 시도는 차단됩니다' : `실패 원인을 받아 코딩 AI가 스스로 고칩니다 (${e.n}차)`
+    case 'P4': return `테스트 AI가 코딩 전에 인수 테스트 ${r.steps.P4?.cases.filter(c => c.by !== 'human').length ?? 0}건을 쓰고, 변경 전 코드에서 실패하는지 확인합니다`
+    case 'G1': return '사람(PL)이 설계와 테스트 목록을 확인하고 경계 케이스를 더해 승인합니다'
+    case 'P5': return e.n === 1 ? '코딩 AI가 구현합니다 — 테스트 파일을 고치려는 시도는 차단됩니다' : `실패 원인을 받아 코딩 AI가 스스로 고칩니다 (${e.n}차)`
     case 'P6': return a?.passed ? `pytest 실제 실행 — 인수 ${a.acceptance.passed}/${a.acceptance.total} · 회귀 ${a.regression.passed}/${a.regression.total} 통과` : `pytest 실제 실행 — 인수 ${a?.acceptance.passed}/${a?.acceptance.total} 실패 → 구현으로 되돌림`
     case 'P7': return '리뷰 AI가 지적한 코드 줄이 실제 코드에 있는지 실행기가 확인합니다'
     case 'G4': return '사람(PL)이 결과 숫자와 요청자 답변 초안을 보고 배포를 승인합니다'

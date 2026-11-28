@@ -388,7 +388,7 @@ mark.x-pii-ok { background: #e6f4ea; color: var(--green); border-radius: 4px; pa
 @keyframes x-fade { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
 .x-btn.demo-glow { animation: x-glow 1s ease-in-out infinite; }
 
-/* 데모: 터미널 · 시험 결과가 들어오는 모습 */
+/* 데모: 터미널 · 테스트 결과가 들어오는 모습 */
 .x-term-new { animation: x-fade .35s ease-out; }
 .x-term-cur { color: #94a3b8; animation: x-blink .8s steps(2) infinite; }
 @keyframes x-blink { 50% { opacity: 0 } }

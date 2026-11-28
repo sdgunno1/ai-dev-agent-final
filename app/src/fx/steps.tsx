@@ -11,7 +11,7 @@ import { pressStyle, useDemo, useDemoScroll } from './demo'
 import type { DemoState } from './demo'
 import { instructed, rerunning } from './chatScript'
 
-/** 데모: 챗봇 지시서가 반영되기 전에는 사람이 더한 시험 케이스를 아직 보이지 않는다 */
+/** 데모: 챗봇 지시서가 반영되기 전에는 사람이 더한 테스트 케이스를 아직 보이지 않는다 */
 export function beforeOrder(r: RecRun, d: DemoState): RecRun {
   const t = r.steps.P4
   if (!t || instructed(d)) return r
@@ -61,13 +61,13 @@ export function stepHead(r: RecRun, ev: Ev): { agent: string; warn?: string; goo
       return { agent: '설계 AI', good: r.steps.P3?.checks.every(c => c.pass) ? '레포 대조 통과' : undefined, chip: '녹화 응답' }
     case 'P4': {
       const red = r.steps.P4!.red_run
-      return { agent: '시험 AI · tests/acceptance/ 만 쓰기', good: `변경 전 코드에서 ${red.failed}/${red.total} 실패 확인`, chip: '녹화 응답 + pytest' }
+      return { agent: '테스트 AI · tests/acceptance/ 만 쓰기', good: `변경 전 코드에서 ${red.failed}/${red.total} 실패 확인`, chip: '녹화 응답 + pytest' }
     }
     case 'G1':
       return { agent: '사람 (PL)', chip: '사람' }
     case 'P5':
       return a && !a.passed
-        ? { agent: '코딩 AI · trip_app/ 만 쓰기', warn: `시험 실패 · 스스로 고치는 중 (${a.n}/${max})`, chip: '녹화 응답' }
+        ? { agent: '코딩 AI · trip_app/ 만 쓰기', warn: `테스트 실패 · 스스로 고치는 중 (${a.n}/${max})`, chip: '녹화 응답' }
         : { agent: '코딩 AI · trip_app/ 만 쓰기', good: a ? `${a.n}차 수정` : undefined, chip: '녹화 응답' }
     case 'P6':
       return a && !a.passed
@@ -184,7 +184,7 @@ function Design({ r }: { r: RecRun }) {
   )
 }
 
-// ── P4 시험 작성 ─────────────────────────────────────────
+// ── P4 테스트 작성 ─────────────────────────────────────────
 function CaseList({ r, results }: { r: RecRun; results?: Map<string, string> }) {
   const t = r.steps.P4!
   return (
@@ -215,16 +215,16 @@ function Tests({ r: r0 }: { r: RecRun }) {
   return (
     <>
       <div className="x-big">
-        <div><b>{t.cases.length}</b><span>시험 케이스</span></div>
+        <div><b>{t.cases.length}</b><span>테스트 케이스</span></div>
         <div className="bad"><b>{t.red_run.failed}/{t.red_run.total}</b><span>변경 전 코드에서 실패</span></div>
         <div><b>{t.cases.filter(c => c.by === 'human').length}</b><span>사람 추가</span></div>
       </div>
-      <Sec title="요구사항별 시험 케이스 · 변경 전 실행 결과">
+      <Sec title="요구사항별 테스트 케이스 · 변경 전 실행 결과">
         <CaseList r={r} results={red} />
       </Sec>
       <Checks items={t.checks.slice(0, 2)} />
       <details className="x-fold">
-        <summary>시험 코드 · {t.files[0].path}</summary>
+        <summary>테스트 코드 · {t.files[0].path}</summary>
         <pre className="x-code">{t.files[0].content}</pre>
       </details>
     </>
@@ -270,7 +270,7 @@ function GateDesign({ r, waiting, onApprove }: { r: RecRun; waiting: boolean; on
       <div className="x-big">
         <div><b>{r.steps.P2.requirements.length}</b><span>요구사항</span></div>
         <div><b>{r.steps.P3!.changes.length}</b><span>설계 변경</span></div>
-        <div><b>{t.cases.length - added.size}{added.size && (showAdded || !d.on) ? ` + ${added.size}` : ''}</b><span>시험 케이스{added.size && (showAdded || !d.on) ? ' (사람 추가)' : ''}</span></div>
+        <div><b>{t.cases.length - added.size}{added.size && (showAdded || !d.on) ? ` + ${added.size}` : ''}</b><span>테스트 케이스{added.size && (showAdded || !d.on) ? ' (사람 추가)' : ''}</span></div>
       </div>
       <div className="x-human">
         <b>확인할 것</b>
@@ -280,7 +280,7 @@ function GateDesign({ r, waiting, onApprove }: { r: RecRun; waiting: boolean; on
         </ul>
       </div>
       <div ref={casesRef} className="x-scroll-pad">
-      <Sec title="시험 케이스 목록" right={rerun ? <span className="x-rerun">⟳ 시험 작성 다시 실행 중</span> : d.on && waiting && showAdded && added.size ? <span className="x-rerun ok">✓ 지시서 반영</span> : undefined}>
+      <Sec title="테스트 케이스 목록" right={rerun ? <span className="x-rerun">⟳ 테스트 작성 다시 실행 중</span> : d.on && waiting && showAdded && added.size ? <span className="x-rerun ok">✓ 지시서 반영</span> : undefined}>
         <CaseList r={waiting && !showAdded ? { ...r, steps: { ...r.steps, P4: { ...t, cases: t.cases.filter(c => !added.has(c.name)) } } } : r} />
       </Sec>
       </div>
@@ -327,11 +327,11 @@ function diffLines(d: Diff) {
 
 export function terminalLines(r: RecRun, upto: number) {
   const max = r.meta.max_round_trips
-  const lines: [string, string][] = [['DONE', '작업 공간 준비 · 시험 파일 읽기 전용']]
+  const lines: [string, string][] = [['DONE', '작업 공간 준비 · 테스트 파일 읽기 전용']]
   for (const a of (r.steps.P5?.attempts ?? []).filter(x => x.n <= upto)) {
     if (a.n > 1) lines.push(['FIX', `자가 수정 ${a.n}차 · 실패 원인 전달`])
     lines.push(['DONE', `코드 작성 ${a.n}차 · ${a.diffs.map(d => d.path.split('/').pop()).join(', ')}`])
-    a.writes.filter(w => !w.allowed).forEach(w => lines.push(['BLOCK', `${w.path.split('/').pop()} 수정 시도 → 차단 (시험은 시험 AI만)`]))
+    a.writes.filter(w => !w.allowed).forEach(w => lines.push(['BLOCK', `${w.path.split('/').pop()} 수정 시도 → 차단 (테스트는 테스트 AI만)`]))
     lines.push(['RUN', 'pytest 인수 + 기존 회귀'])
     const first = [...a.acceptance.cases, ...a.regression.cases].find(c => c.outcome !== 'passed')
     lines.push(
@@ -408,7 +408,7 @@ function ImplementLive({ r, a }: { r: RecRun; a: Attempt }) {
   useEffect(() => {
     if (preRef.current) preRef.current.scrollTop = 0
   }, [fi, blk?.path])
-  // 차단된 시험 파일: 쓰려던 줄(녹화 답변이 인용한 줄)을 보여 주고 차단 표시
+  // 차단된 테스트 파일: 쓰려던 줄(녹화 답변이 인용한 줄)을 보여 주고 차단 표시
   const bfile = blk && r.steps.P4?.files.find(x => x.path === blk.path)
   const cite = blk && Object.values(r.chat ?? {}).flat().find(c => c.cite?.file === blk.path)?.cite
   const blines = bfile ? bfile.content.split('\n') : []
@@ -520,7 +520,7 @@ function ImplementStatic({ r, a }: { r: RecRun; a: Attempt }) {
   )
 }
 
-// ── P6 시험 ──────────────────────────────────────────────
+// ── P6 테스트 ──────────────────────────────────────────────
 function TestRun({ r, a }: { r: RecRun; a: Attempt }) {
   const max = r.meta.max_round_trips
   const demo = useDemo()
@@ -539,12 +539,12 @@ function TestRun({ r, a }: { r: RecRun; a: Attempt }) {
         })}
       </div>
       <div className="x-big">
-        <div className={running ? '' : a.acceptance.failed ? 'bad' : 'good'}><b>{running ? '⟳' : `${a.acceptance.passed}/${a.acceptance.total}`}</b><span>인수 시험</span></div>
+        <div className={running ? '' : a.acceptance.failed ? 'bad' : 'good'}><b>{running ? '⟳' : `${a.acceptance.passed}/${a.acceptance.total}`}</b><span>인수 테스트</span></div>
         <div className={running ? '' : a.regression.failed ? 'bad' : 'good'}><b>{running ? '⟳' : `${a.regression.passed}/${a.regression.total}`}</b><span>기존 회귀</span></div>
         <div><b>{running ? '⟳' : `${((a.acceptance.ms + a.regression.ms) / 1000).toFixed(1)}초`}</b><span>pytest</span></div>
       </div>
       <table className="x-tbl" ref={tblRef}>
-        <thead><tr><th>케이스</th><th>시험</th><th>결과</th></tr></thead>
+        <thead><tr><th>케이스</th><th>테스트</th><th>결과</th></tr></thead>
         <tbody>
           {a.acceptance.cases.map((c, i) => {
             const tc = caseOf(r, c.name)
@@ -611,10 +611,10 @@ function GateDeploy({ r, waiting, done, onApprove }: { r: RecRun; waiting: boole
   return (
     <>
       <div className="x-big five">
-        <div className="good"><b>{last.acceptance.passed}/{last.acceptance.total}</b><span>인수 시험</span></div>
+        <div className="good"><b>{last.acceptance.passed}/{last.acceptance.total}</b><span>인수 테스트</span></div>
         <div className="good"><b>{last.regression.passed}/{last.regression.total}</b><span>기존 회귀</span></div>
-        <div><b>{at.length}회</b><span>구현 ↔ 시험</span></div>
-        <div><b>{blocked}건</b><span>시험 수정 차단</span></div>
+        <div><b>{at.length}회</b><span>구현 ↔ 테스트</span></div>
+        <div><b>{blocked}건</b><span>테스트 수정 차단</span></div>
         <div><b>+{files.reduce((n, d) => n + d.add, 0)} −{files.reduce((n, d) => n + d.del, 0)}</b><span>{files.length}파일</span></div>
       </div>
       <Sec title="요청자 답변 초안">

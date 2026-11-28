@@ -152,7 +152,7 @@ export default function Detail({ r, prog, setProg, back, demoBar }: { r: RecRun;
         </div>
         {r.steps.P4 && shown.some(e => e.key === 'P4') && (
           <div className="x-card">
-            <div className="x-human slim"><b>설계 승인 때 확인한 시험 목록</b>{prog.approved.length > 0 && <span className="x-meta"> · PL 확인 완료</span>}</div>
+            <div className="x-human slim"><b>설계 승인 때 확인한 테스트 목록</b>{prog.approved.length > 0 && <span className="x-meta"> · PL 확인 완료</span>}</div>
             <CaseList r={beforeOrder(r, demo)} results={results} />
           </div>
         )}

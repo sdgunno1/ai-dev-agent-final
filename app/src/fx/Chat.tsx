@@ -21,7 +21,7 @@ interface Msg {
 }
 
 const TARGET: [RegExp, string][] = [
-  [/시험|케이스|테스트|경계/, '시험 작성'],
+  [/테스트|케이스|테스트|경계/, '테스트 작성'],
   [/설계|API|테이블|화면/, '설계'],
   [/리뷰/, 'AI 리뷰'],
 ]
@@ -38,9 +38,9 @@ function contextOf(r: RecRun, ev: Ev) {
   const s = r.steps
   const lines = [`요청: ${r.issue.title}`, `요구사항: ${s.P2?.requirements.map(q => `${q.id} ${q.text}`).join(' / ') ?? ''}`]
   if (s.P3) lines.push(`설계: ${s.P3.changes.map(c => `${c.file} ${c.change}`).join(' / ')}`)
-  if (s.P4) lines.push(`시험 케이스: ${s.P4.cases.map(c => `${c.id} ${c.desc}`).join(' / ')}`)
+  if (s.P4) lines.push(`테스트 케이스: ${s.P4.cases.map(c => `${c.id} ${c.desc}`).join(' / ')}`)
   const a = attemptAt(r, ev.n)
-  if (a) lines.push(`${a.n}차 시험: 인수 ${a.acceptance.passed}/${a.acceptance.total}, 실패: ${a.feedback || '없음'}`)
+  if (a) lines.push(`${a.n}차 테스트: 인수 ${a.acceptance.passed}/${a.acceptance.total}, 실패: ${a.feedback || '없음'}`)
   if (s.P7) lines.push(`리뷰: ${s.P7.findings.map(f => f.text).join(' / ') || '지적 없음'}`)
   return lines.join('\n')
 }

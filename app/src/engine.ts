@@ -108,7 +108,7 @@ export interface Artifacts {
 }
 
 function evidenceFor(ac: string): string {
-  if (/화면|버튼|메뉴|표시|키보드|입력란/.test(ac)) return '화면 시험: 요소 확인, 콘솔 오류 0건'
+  if (/화면|버튼|메뉴|표시|키보드|입력란/.test(ac)) return '화면 테스트: 요소 확인, 콘솔 오류 0건'
   if (/메일/.test(ac)) return '모의 메일 서버 수신 1건, 본문 항목 확인'
   if (/정렬|빈도/.test(ac)) return 'API 재생: 응답 순서가 기대값과 일치'
   if (/금액|합계|반올림/.test(ac)) return 'API 재생: 계산 결과가 기대 금액과 일치'
