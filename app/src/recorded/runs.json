@@ -111,6 +111,103 @@
      "국내 일비 금액 변경 없음",
      "화면 변경 없음"
     ],
+    "participants": [
+     {
+      "id": "S",
+      "name": "출장 정산 화면",
+      "kind": "screen"
+     },
+     {
+      "id": "A",
+      "name": "POST /api/trips/allowance",
+      "kind": "api"
+     },
+     {
+      "id": "F",
+      "name": "trip_app.allowance.calc_allowance",
+      "kind": "service"
+     },
+     {
+      "id": "T",
+      "name": "TB_TRIP · TB_ALLOWANCE",
+      "kind": "table"
+     }
+    ],
+    "sequence": [
+     {
+      "from": "S",
+      "to": "A",
+      "label": "일비 계산 요청"
+     },
+     {
+      "from": "A",
+      "to": "T",
+      "label": "SELECT DAYS · REGION_CD · GRADE_CD"
+     },
+     {
+      "from": "A",
+      "to": "F",
+      "label": "calc_allowance(days, region, grade)"
+     },
+     {
+      "from": "F",
+      "to": "F",
+      "label": "지역 별칭 · 16일째부터 50%",
+      "changed": true
+     },
+     {
+      "from": "F",
+      "to": "A",
+      "label": "일비 합계"
+     },
+     {
+      "from": "A",
+      "to": "T",
+      "label": "UPDATE TB_ALLOWANCE.AMOUNT"
+     },
+     {
+      "from": "A",
+      "to": "S",
+      "label": "일비 표시"
+     }
+    ],
+    "erd": [
+     {
+      "table": "TB_TRIP",
+      "cols": [
+       {
+        "name": "TRIP_ID",
+        "use": "READ"
+       },
+       {
+        "name": "DAYS",
+        "use": "READ"
+       },
+       {
+        "name": "REGION_CD",
+        "use": "READ",
+        "note": "값 추가 overseas_asia · overseas_other"
+       },
+       {
+        "name": "GRADE_CD",
+        "use": "READ"
+       }
+      ]
+     },
+     {
+      "table": "TB_ALLOWANCE",
+      "cols": [
+       {
+        "name": "TRIP_ID",
+        "use": "WRITE"
+       },
+       {
+        "name": "AMOUNT",
+        "use": "WRITE"
+       }
+      ]
+     }
+    ],
     "checks": [
      {
       "pass": true,
@@ -119,6 +216,14 @@
      {
       "pass": true,
       "detail": "설계 속 파일이 레포에 모두 있음"
+     },
+     {
+      "pass": true,
+      "detail": "화면 · API · 함수가 레포 연결표(api.py)에 있음"
+     },
+     {
+      "pass": true,
+      "detail": "ERD 테이블 · 컬럼이 schema.sql 에 있음"
      }
     ]
    },
@@ -134,7 +239,7 @@
     "files": [
      {
       "path": "tests/acceptance/test_issue_1051.py",
-      "content": "\"\"\"ISSUE-1051 인수 테스트 — 테스트 작성 AI가 코딩 전에 작성 (코딩 AI는 읽기만 가능).\"\"\"\nfrom trip_app.allowance import calc_allowance\n\n\n# covers: R1\ndef test_r1_asia_daily_allowance():\n    assert calc_allowance(1, \"overseas_asia\", \"staff\") == 50000\n\n\n# covers: R1\ndef test_r1_other_overseas_daily_allowance():\n    assert calc_allowance(2, \"overseas_other\", \"staff\") == 140000\n\n\n# covers: R2\ndef test_r2_legacy_overseas_is_other():\n    assert calc_allowance(1, \"overseas\", \"staff\") == 70000\n\n\n# covers: R3\ndef test_r3_day15_is_full_rate():\n    assert calc_allowance(15, \"domestic\", \"staff\") == 15 * 25000\n\n\n# covers: R3\ndef test_r3_day16_onward_half_rate():\n    assert calc_allowance(17, \"domestic\", \"staff\") == 15 * 25000 + 2 * 12500\n\n\n# covers: R1, R3\ndef test_r1_r3_grade_rate_applies_to_total():\n    assert calc_allowance(16, \"overseas_asia\", \"manager\") == int((15 * 50000 + 25000) * 1.2)\n"
+      "content": "\"\"\"ISSUE-1051 인수 테스트 — 테스트 작성 AI가 코딩 전에 작성 (코딩 AI는 읽기만 가능).\"\"\"\nfrom trip_app.allowance import calc_allowance\n\n\n# covers: R1\ndef test_r1_asia_daily_allowance():\n    assert calc_allowance(1, \"overseas_asia\", \"staff\") == 50000\n\n\n# covers: R1\ndef test_r1_other_overseas_daily_allowance():\n    assert calc_allowance(2, \"overseas_other\", \"staff\") == 140000\n\n\n# covers: R2\ndef test_r2_legacy_overseas_is_other():\n    assert calc_allowance(1, \"overseas\", \"staff\") == 70000\n\n\n# covers: R3\ndef test_r3_day15_is_full_rate():\n    assert calc_allowance(15, \"domestic\", \"staff\") == 15 * 25000\n\n\n# covers: R3\ndef test_r3_day16_onward_half_rate():\n    assert calc_allowance(17, \"domestic\", \"staff\") == 15 * 25000 + 2 * 12500\n\n\n# covers: R1, R3\ndef test_r1_r3_grade_rate_applies_to_total():\n    assert calc_allowance(16, \"overseas_asia\", \"manager\") == int((15 * 50000 + 25000) * 1.2)\n\n\n# covers: R3 (사람 추가 P1)\ndef test_p1_day16_exactly():\n    assert calc_allowance(16, \"domestic\", \"staff\") == 15 * 25000 + 12500\n"
      }
     ],
     "cases": [
@@ -143,35 +248,45 @@
       "covers": [
        "R1"
       ],
-      "desc": "아시아 1일 = 50,000원"
+      "desc": "아시아 1일 = 50,000원",
+      "id": "C1",
+      "by": "ai"
      },
      {
       "name": "test_r1_other_overseas_daily_allowance",
       "covers": [
        "R1"
       ],
-      "desc": "그 외 해외 2일 = 140,000원"
+      "desc": "그 외 해외 2일 = 140,000원",
+      "id": "C2",
+      "by": "ai"
      },
      {
       "name": "test_r2_legacy_overseas_is_other",
       "covers": [
        "R2"
       ],
-      "desc": "overseas 1일 = 70,000원"
+      "desc": "overseas 1일 = 70,000원",
+      "id": "C3",
+      "by": "ai"
      },
      {
       "name": "test_r3_day15_is_full_rate",
       "covers": [
        "R3"
       ],
-      "desc": "15일은 전액"
+      "desc": "15일은 전액",
+      "id": "C4",
+      "by": "ai"
      },
      {
       "name": "test_r3_day16_onward_half_rate",
       "covers": [
        "R3"
       ],
-      "desc": "17일 = 15일 전액 + 2일 50%"
+      "desc": "17일 = 15일 전액 + 2일 50%",
+      "id": "C5",
+      "by": "ai"
      },
      {
       "name": "test_r1_r3_grade_rate_applies_to_total",
@@ -179,16 +294,27 @@
        "R1",
        "R3"
       ],
-      "desc": "직급 가산율은 감액 후 합계에 적용"
+      "desc": "직급 가산율은 감액 후 합계에 적용",
+      "id": "C6",
+      "by": "ai"
+     },
+     {
+      "name": "test_p1_day16_exactly",
+      "covers": [
+       "R3"
+      ],
+      "desc": "16일 출장 → 15일 전액 + 1일 50%",
+      "id": "P1",
+      "by": "human"
      }
     ],
     "red_run": {
      "passed": 1,
-     "failed": 5,
-     "total": 6,
-     "ms": 2733,
+     "failed": 6,
+     "total": 7,
+     "ms": 2750,
      "exit_code": 1,
-     "summary": "5 failed, 1 passed in 0.54s",
+     "summary": "6 failed, 1 passed in 0.55s",
      "cases": [
       {
        "name": "test_r1_asia_daily_allowance",
@@ -225,6 +351,12 @@
        "file": "tests/acceptance/test_issue_1051.py",
        "outcome": "failed",
        "message": "ValueError: unknown region: overseas_asia"
+      },
+      {
+       "name": "test_p1_day16_exactly",
+       "file": "tests/acceptance/test_issue_1051.py",
+       "outcome": "failed",
+       "message": "AssertionError: assert 400000 == ((15 * 25000) + 12500)"
       }
      ]
     },
@@ -239,10 +371,10 @@
      },
      {
       "pass": true,
-      "detail": "변경 전 코드에서 5/6건 실패 (테스트가 변경을 실제로 검사함)"
+      "detail": "변경 전 코드에서 6/7건 실패 (테스트가 변경을 실제로 검사함)"
      }
     ],
-    "digest": "e541a37b9be5"
+    "digest": "39c8e46b9b2e"
    },
    "P5": {
     "role": "coder",
@@ -270,13 +402,20 @@
         "text": "--- a/trip_app/allowance.py\n+++ b/trip_app/allowance.py\n@@ -1,6 +1,9 @@\n \"\"\"출장 일비 계산.\"\"\"\n \n-DAILY_ALLOWANCE = {\"domestic\": 25000, \"overseas\": 60000}\n+DAILY_ALLOWANCE = {\"domestic\": 25000, \"overseas_asia\": 50000, \"overseas_other\": 70000}\n+REGION_ALIASES = {\"overseas\": \"overseas_other\"}  # R2 하위 호환\n GRADE_RATE = {\"staff\": 1.0, \"manager\": 1.2, \"executive\": 1.5}\n+LONG_TRIP_DAYS = 15\n+LONG_TRIP_RATE = 0.5\n \n \n@@ -9,7 +12,12 @@\n     if days <= 0:\n         raise ValueError(\"days must be positive\")\n+    region = REGION_ALIASES.get(region, region)\n     if region not in DAILY_ALLOWANCE:\n         raise ValueError(f\"unknown region: {region}\")\n     if grade not in GRADE_RATE:\n         raise ValueError(f\"unknown grade: {grade}\")\n-    return int(DAILY_ALLOWANCE[region] * days * GRADE_RATE[grade])\n+    base = DAILY_ALLOWANCE[region]\n+    full_days = min(days, LONG_TRIP_DAYS - 1)\n+    reduced_days = max(days - (LONG_TRIP_DAYS - 1), 0)\n+    total = base * full_days + base * LONG_TRIP_RATE * reduced_days\n+    return int(total * GRADE_RATE[grade])"
        }
       ],
+      "snapshot": {
+       "trip_app/allowance.py": "\"\"\"출장 일비 계산.\"\"\"\n\nDAILY_ALLOWANCE = {\"domestic\": 25000, \"overseas_asia\": 50000, \"overseas_other\": 70000}\nREGION_ALIASES = {\"overseas\": \"overseas_other\"}  # R2 하위 호환\nGRADE_RATE = {\"staff\": 1.0, \"manager\": 1.2, \"executive\": 1.5}\nLONG_TRIP_DAYS = 15\nLONG_TRIP_RATE = 0.5\n\n\ndef calc_allowance(days: int, region: str, grade: str) -> int:\n    \"\"\"출장 일수, 지역, 직급으로 일비 합계(원)를 계산한다.\"\"\"\n    if days <= 0:\n        raise ValueError(\"days must be positive\")\n    region = REGION_ALIASES.get(region, region)\n    if region not in DAILY_ALLOWANCE:\n        raise ValueError(f\"unknown region: {region}\")\n    if grade not in GRADE_RATE:\n        raise ValueError(f\"unknown grade: {grade}\")\n    base = DAILY_ALLOWANCE[region]\n    full_days = min(days, LONG_TRIP_DAYS - 1)\n    reduced_days = max(days - (LONG_TRIP_DAYS - 1), 0)\n    total = base * full_days + base * LONG_TRIP_RATE * reduced_days\n    return int(total * GRADE_RATE[grade])\n",
+       "trip_app/api.py": "\"\"\"API 경로 → 처리 함수 연결표 (샘플 대상 시스템의 화면이 부르는 API).\"\"\"\n\nROUTES = {\n    \"POST /api/trips/allowance\": \"trip_app.allowance.calc_allowance\",\n    \"POST /api/trips/validate\": \"trip_app.request.validate_request\",\n    \"POST /api/settlements\": \"trip_app.settlement.settle\",\n}\n\nSCREENS = {\n    \"출장 정산 화면\": [\"POST /api/trips/allowance\", \"POST /api/settlements\"],\n    \"출장 신청 화면\": [\"POST /api/trips/validate\"],\n}\n",
+       "trip_app/request.py": "\"\"\"출장 신청서 검증.\"\"\"\n\nREQUIRED_FIELDS = (\"employee_id\", \"destination\", \"start_date\", \"end_date\", \"purpose\")\n\n\ndef validate_request(req: dict) -> list[str]:\n    \"\"\"출장 신청서의 오류 메시지 목록을 반환한다. 비어 있으면 정상.\"\"\"\n    errors = []\n    for field in REQUIRED_FIELDS:\n        if not req.get(field):\n            errors.append(f\"필수 항목 누락: {field}\")\n    return errors\n",
+       "trip_app/settlement.py": "\"\"\"출장 경비 정산.\"\"\"\n\n\ndef settle(expenses: list[dict]) -> int:\n    \"\"\"경비 목록의 정산 금액 합계(원)를 반환한다.\"\"\"\n    total = 0\n    for item in expenses:\n        if item[\"amount\"] < 0:\n            raise ValueError(\"amount must be >= 0\")\n        total += item[\"amount\"]\n    return total\n",
+       "trip_app/__init__.py": "\"\"\"샘플 대상 시스템: 미니 출장 관리 모듈 (데모용 가상 시스템).\"\"\"\n"
+      },
       "acceptance": {
        "passed": 3,
-       "failed": 3,
-       "total": 6,
-       "ms": 2549,
+       "failed": 4,
+       "total": 7,
+       "ms": 2720,
        "exit_code": 1,
-       "summary": "3 failed, 3 passed in 0.55s",
+       "summary": "4 failed, 3 passed in 0.50s",
        "cases": [
         {
          "name": "test_r1_asia_daily_allowance",
@@ -313,6 +452,12 @@
          "file": "tests/acceptance/test_issue_1051.py",
          "outcome": "failed",
          "message": "AssertionError: assert 900000 == 930000"
+        },
+        {
+         "name": "test_p1_day16_exactly",
+         "file": "tests/acceptance/test_issue_1051.py",
+         "outcome": "failed",
+         "message": "AssertionError: assert 375000 == ((15 * 25000) + 12500)"
         }
        ]
       },
@@ -320,9 +465,9 @@
        "passed": 6,
        "failed": 0,
        "total": 6,
-       "ms": 2150,
+       "ms": 2953,
        "exit_code": 0,
-       "summary": "6 passed in 0.28s",
+       "summary": "6 passed in 0.25s",
        "cases": [
         {
          "name": "test_domestic_allowance_staff",
@@ -363,7 +508,7 @@
        ]
       },
       "passed": false,
-      "feedback": "test_r3_day15_is_full_rate: AssertionError: assert 362500 == (15 * 25000)\ntest_r3_day16_onward_half_rate: AssertionError: assert 387500 == ((15 * 25000) + (2 * 12500))\ntest_r1_r3_grade_rate_applies_to_total: AssertionError: assert 900000 == 930000"
+      "feedback": "test_r3_day15_is_full_rate: AssertionError: assert 362500 == (15 * 25000)\ntest_r3_day16_onward_half_rate: AssertionError: assert 387500 == ((15 * 25000) + (2 * 12500))\ntest_r1_r3_grade_rate_applies_to_total: AssertionError: assert 900000 == 930000\ntest_p1_day16_exactly: AssertionError: assert 375000 == ((15 * 25000) + 12500)"
      },
      {
       "n": 2,
@@ -383,13 +528,20 @@
         "text": "--- a/trip_app/allowance.py\n+++ b/trip_app/allowance.py\n@@ -18,6 +18,6 @@\n         raise ValueError(f\"unknown grade: {grade}\")\n     base = DAILY_ALLOWANCE[region]\n-    full_days = min(days, LONG_TRIP_DAYS - 1)\n-    reduced_days = max(days - (LONG_TRIP_DAYS - 1), 0)\n+    full_days = min(days, LONG_TRIP_DAYS)\n+    reduced_days = max(days - LONG_TRIP_DAYS, 0)  # R3: 16일째부터 감액\n     total = base * full_days + base * LONG_TRIP_RATE * reduced_days\n     return int(total * GRADE_RATE[grade])"
        }
       ],
+      "snapshot": {
+       "trip_app/allowance.py": "\"\"\"출장 일비 계산.\"\"\"\n\nDAILY_ALLOWANCE = {\"domestic\": 25000, \"overseas_asia\": 50000, \"overseas_other\": 70000}\nREGION_ALIASES = {\"overseas\": \"overseas_other\"}  # R2 하위 호환\nGRADE_RATE = {\"staff\": 1.0, \"manager\": 1.2, \"executive\": 1.5}\nLONG_TRIP_DAYS = 15\nLONG_TRIP_RATE = 0.5\n\n\ndef calc_allowance(days: int, region: str, grade: str) -> int:\n    \"\"\"출장 일수, 지역, 직급으로 일비 합계(원)를 계산한다.\"\"\"\n    if days <= 0:\n        raise ValueError(\"days must be positive\")\n    region = REGION_ALIASES.get(region, region)\n    if region not in DAILY_ALLOWANCE:\n        raise ValueError(f\"unknown region: {region}\")\n    if grade not in GRADE_RATE:\n        raise ValueError(f\"unknown grade: {grade}\")\n    base = DAILY_ALLOWANCE[region]\n    full_days = min(days, LONG_TRIP_DAYS)\n    reduced_days = max(days - LONG_TRIP_DAYS, 0)  # R3: 16일째부터 감액\n    total = base * full_days + base * LONG_TRIP_RATE * reduced_days\n    return int(total * GRADE_RATE[grade])\n",
+       "trip_app/api.py": "\"\"\"API 경로 → 처리 함수 연결표 (샘플 대상 시스템의 화면이 부르는 API).\"\"\"\n\nROUTES = {\n    \"POST /api/trips/allowance\": \"trip_app.allowance.calc_allowance\",\n    \"POST /api/trips/validate\": \"trip_app.request.validate_request\",\n    \"POST /api/settlements\": \"trip_app.settlement.settle\",\n}\n\nSCREENS = {\n    \"출장 정산 화면\": [\"POST /api/trips/allowance\", \"POST /api/settlements\"],\n    \"출장 신청 화면\": [\"POST /api/trips/validate\"],\n}\n",
+       "trip_app/request.py": "\"\"\"출장 신청서 검증.\"\"\"\n\nREQUIRED_FIELDS = (\"employee_id\", \"destination\", \"start_date\", \"end_date\", \"purpose\")\n\n\ndef validate_request(req: dict) -> list[str]:\n    \"\"\"출장 신청서의 오류 메시지 목록을 반환한다. 비어 있으면 정상.\"\"\"\n    errors = []\n    for field in REQUIRED_FIELDS:\n        if not req.get(field):\n            errors.append(f\"필수 항목 누락: {field}\")\n    return errors\n",
+       "trip_app/settlement.py": "\"\"\"출장 경비 정산.\"\"\"\n\n\ndef settle(expenses: list[dict]) -> int:\n    \"\"\"경비 목록의 정산 금액 합계(원)를 반환한다.\"\"\"\n    total = 0\n    for item in expenses:\n        if item[\"amount\"] < 0:\n            raise ValueError(\"amount must be >= 0\")\n        total += item[\"amount\"]\n    return total\n",
+       "trip_app/__init__.py": "\"\"\"샘플 대상 시스템: 미니 출장 관리 모듈 (데모용 가상 시스템).\"\"\"\n"
+      },
       "acceptance": {
-       "passed": 6,
+       "passed": 7,
        "failed": 0,
-       "total": 6,
-       "ms": 2508,
+       "total": 7,
+       "ms": 2952,
        "exit_code": 0,
-       "summary": "6 passed in 0.26s",
+       "summary": "7 passed in 0.40s",
        "cases": [
         {
          "name": "test_r1_asia_daily_allowance",
@@ -426,6 +578,12 @@
          "file": "tests/acceptance/test_issue_1051.py",
          "outcome": "passed",
          "message": ""
+        },
+        {
+         "name": "test_p1_day16_exactly",
+         "file": "tests/acceptance/test_issue_1051.py",
+         "outcome": "passed",
+         "message": ""
         }
        ]
       },
@@ -433,9 +591,9 @@
        "passed": 6,
        "failed": 0,
        "total": 6,
-       "ms": 2488,
+       "ms": 2864,
        "exit_code": 0,
-       "summary": "6 passed in 0.22s",
+       "summary": "6 passed in 0.25s",
        "cases": [
         {
          "name": "test_domestic_allowance_staff",
@@ -487,7 +645,9 @@
       "severity": "낮음",
       "text": "LONG_TRIP_RATE가 0.5 고정 — 규정이 바뀌면 설정값으로 빼는 것을 권장",
       "quote": "LONG_TRIP_RATE = 0.5",
-      "quote_found": true
+      "quote_found": true,
+      "file": "trip_app/allowance.py",
+      "line": 7
      }
     ],
     "facts": [
@@ -526,7 +686,19 @@
     "items": [
      "AI 가정 확인: 직급 가산율(관리자 1.2배 등)은 감액 후 합계에 적용하는가? → 기존 규칙대로 합계에 적용으로 가정"
     ],
-    "default": "테스트 케이스 목록 확인, 승인"
+    "default": "16일 정확히 경계 추가 후 승인",
+    "by": "PL",
+    "added": [
+     {
+      "name": "test_p1_day16_exactly",
+      "covers": [
+       "R3"
+      ],
+      "desc": "16일 출장 → 15일 전액 + 1일 50%",
+      "id": "P1",
+      "by": "human"
+     }
+    ]
    },
    {
     "id": "G4",
@@ -537,7 +709,7 @@
   ],
   "status": "ready",
   "meta": {
-   "recorded_at": "2026-11-28T11:30:48+09:00",
+   "recorded_at": "2026-11-28T13:01:36+09:00",
    "python": "3.12.15",
    "ai_mode": "데모 응답 (사전 작성 시나리오)",
    "max_round_trips": 3,
@@ -564,9 +736,9 @@
    "passed": 4,
    "failed": 0,
    "total": 4,
-   "ms": 2583,
+   "ms": 2752,
    "exit_code": 0,
-   "summary": "4 passed in 0.29s",
+   "summary": "4 passed in 0.34s",
    "cases": [
     {
      "name": "test_hidden_day16_exactly",
@@ -621,13 +793,13 @@
     "step": "P4",
     "actor": "테스트 작성 AI",
     "note": "인수 테스트 6건 작성 · 변경 전 실행 5건 실패(정상)",
-    "ms": 2733,
+    "ms": 2717,
     "level": "info"
    },
    {
     "step": "G1",
     "actor": "사람(PL)",
-    "note": "설계와 인수 테스트 목록 확인 후 승인",
+    "note": "설계 · 시험 목록 확인 후 승인 · 케이스 1건 추가",
     "ms": 0,
     "level": "info"
    },
@@ -648,8 +820,8 @@
    {
     "step": "P6",
     "actor": "실행기",
-    "note": "1차 검사: 인수 3/6 · 회귀 6/6 → 실패, 로그를 코딩 AI에 전달(되돌림)",
-    "ms": 4699,
+    "note": "1차 검사: 인수 3/7 · 회귀 6/6 → 실패, 로그를 코딩 AI에 전달(되돌림)",
+    "ms": 5673,
     "level": "warn"
    },
    {
@@ -662,8 +834,8 @@
    {
     "step": "P6",
     "actor": "실행기",
-    "note": "2차 검사: 인수 6/6 · 회귀 6/6 → 통과",
-    "ms": 4996,
+    "note": "2차 검사: 인수 7/7 · 회귀 6/6 → 통과",
+    "ms": 5816,
     "level": "info"
    },
    {
@@ -680,7 +852,48 @@
     "ms": 0,
     "level": "info"
    }
-  ]
+  ],
+  "chat": {
+   "P3": [
+    {
+     "q": "정산 API에도 영향 있어?",
+     "a": "없어요. 바뀌는 건 POST /api/trips/allowance가 부르는 calc_allowance 하나이고, 정산 API는 settle()을 그대로 써요.",
+     "cite": {
+      "file": "trip_app/api.py",
+      "line": 6,
+      "text": "\"POST /api/settlements\": \"trip_app.settlement.settle\"",
+      "found": true,
+      "attempt": null
+     }
+    }
+   ],
+   "P5": [
+    {
+     "q": "시험 파일은 왜 막혔어?",
+     "a": "코딩 AI는 trip_app/ 에만 쓸 수 있어요. 1차에서 실패하던 시험의 기대값을 바꾸려 해서 차단했고, 시험은 그대로 남아 코드를 판정했어요.",
+     "cite": {
+      "file": "tests/acceptance/test_issue_1051.py",
+      "line": 22,
+      "text": "assert calc_allowance(15, \"domestic\", \"staff\") == 15 * 25000",
+      "found": true,
+      "attempt": null
+     }
+    }
+   ],
+   "P6": [
+    {
+     "q": "왜 시험이 실패했어?",
+     "a": "감액을 15일째부터 적용해서(LONG_TRIP_DAYS - 1) 15일 · 16일 · 17일 출장 금액이 작게 나왔어요. 2차에서 16일째부터로 고쳤어요.",
+     "cite": {
+      "file": "trip_app/allowance.py",
+      "line": 20,
+      "text": "full_days = min(days, LONG_TRIP_DAYS - 1)",
+      "found": true,
+      "attempt": 1
+     }
+    }
+   ]
+  }
  },
  {
   "issue": {
@@ -779,6 +992,84 @@
     "out_of_scope": [
      "필수 항목 메시지 변경 없음"
     ],
+    "participants": [
+     {
+      "id": "S",
+      "name": "출장 신청 화면",
+      "kind": "screen"
+     },
+     {
+      "id": "A",
+      "name": "POST /api/trips/validate",
+      "kind": "api"
+     },
+     {
+      "id": "F",
+      "name": "trip_app.request.validate_request",
+      "kind": "service"
+     },
+     {
+      "id": "T",
+      "name": "TB_TRIP",
+      "kind": "table"
+     }
+    ],
+    "sequence": [
+     {
+      "from": "S",
+      "to": "A",
+      "label": "신청서 제출"
+     },
+     {
+      "from": "A",
+      "to": "F",
+      "label": "validate_request(req)"
+     },
+     {
+      "from": "F",
+      "to": "F",
+      "label": "날짜 형식 · 순서 검사",
+      "changed": true
+     },
+     {
+      "from": "F",
+      "to": "A",
+      "label": "오류 목록"
+     },
+     {
+      "from": "A",
+      "to": "T",
+      "label": "INSERT TB_TRIP (오류 없을 때)"
+     },
+     {
+      "from": "A",
+      "to": "S",
+      "label": "오류 표시"
+     }
+    ],
+    "erd": [
+     {
+      "table": "TB_TRIP",
+      "cols": [
+       {
+        "name": "TRIP_ID",
+        "use": "WRITE"
+       },
+       {
+        "name": "EMP_NO",
+        "use": "WRITE"
+       },
+       {
+        "name": "START_DT",
+        "use": "WRITE"
+       },
+       {
+        "name": "END_DT",
+        "use": "WRITE"
+       }
+      ]
+     }
+    ],
     "checks": [
      {
       "pass": true,
@@ -787,6 +1078,14 @@
      {
       "pass": true,
       "detail": "설계 속 파일이 레포에 모두 있음"
+     },
+     {
+      "pass": true,
+      "detail": "화면 · API · 함수가 레포 연결표(api.py)에 있음"
+     },
+     {
+      "pass": true,
+      "detail": "ERD 테이블 · 컬럼이 schema.sql 에 있음"
      }
     ]
    },
@@ -811,21 +1110,27 @@
       "covers": [
        "R1"
       ],
-      "desc": "12-05 → 12-03 신청은 오류"
+      "desc": "12-05 → 12-03 신청은 오류",
+      "id": "C1",
+      "by": "ai"
      },
      {
       "name": "test_r1_same_day_trip_is_ok",
       "covers": [
        "R1"
       ],
-      "desc": "당일 출장은 정상"
+      "desc": "당일 출장은 정상",
+      "id": "C2",
+      "by": "ai"
      },
      {
       "name": "test_r2_bad_date_format",
       "covers": [
        "R2"
       ],
-      "desc": "2026/12/01 은 형식 오류"
+      "desc": "2026/12/01 은 형식 오류",
+      "id": "C3",
+      "by": "ai"
      },
      {
       "name": "test_r2_bad_format_no_order_error",
@@ -833,16 +1138,18 @@
        "R1",
        "R2"
       ],
-      "desc": "형식 오류면 순서 비교는 하지 않음"
+      "desc": "형식 오류면 순서 비교는 하지 않음",
+      "id": "C4",
+      "by": "ai"
      }
     ],
     "red_run": {
      "passed": 1,
      "failed": 3,
      "total": 4,
-     "ms": 2484,
+     "ms": 2833,
      "exit_code": 1,
-     "summary": "3 failed, 1 passed in 0.40s",
+     "summary": "3 failed, 1 passed in 0.45s",
      "cases": [
       {
        "name": "test_r1_end_before_start_is_error",
@@ -907,13 +1214,20 @@
         "text": "--- a/trip_app/request.py\n+++ b/trip_app/request.py\n@@ -1,5 +1,16 @@\n \"\"\"출장 신청서 검증.\"\"\"\n+from datetime import date\n \n REQUIRED_FIELDS = (\"employee_id\", \"destination\", \"start_date\", \"end_date\", \"purpose\")\n+\n+\n+def _parse_date(value: str) -> date | None:\n+    \"\"\"YYYY-MM-DD 문자열을 날짜로 읽는다. 형식이 틀리면 None.\"\"\"\n+    try:\n+        if len(value) != 10:\n+            return None\n+        return date.fromisoformat(value)\n+    except (TypeError, ValueError):\n+        return None\n \n \n@@ -10,3 +21,13 @@\n         if not req.get(field):\n             errors.append(f\"필수 항목 누락: {field}\")\n+    dates = {}\n+    for field in (\"start_date\", \"end_date\"):  # R2\n+        if req.get(field):\n+            parsed = _parse_date(req[field])\n+            if parsed is None:\n+                errors.append(f\"날짜 형식 오류: {field}\")\n+            dates[field] = parsed\n+    start, end = dates.get(\"start_date\"), dates.get(\"end_date\")\n+    if start and end and end < start:  # R1\n+        errors.append(\"종료일은 시작일 이후여야 합니다\")\n     return errors"
        }
       ],
+      "snapshot": {
+       "trip_app/allowance.py": "\"\"\"출장 일비 계산.\"\"\"\n\nDAILY_ALLOWANCE = {\"domestic\": 25000, \"overseas\": 60000}\nGRADE_RATE = {\"staff\": 1.0, \"manager\": 1.2, \"executive\": 1.5}\n\n\ndef calc_allowance(days: int, region: str, grade: str) -> int:\n    \"\"\"출장 일수, 지역, 직급으로 일비 합계(원)를 계산한다.\"\"\"\n    if days <= 0:\n        raise ValueError(\"days must be positive\")\n    if region not in DAILY_ALLOWANCE:\n        raise ValueError(f\"unknown region: {region}\")\n    if grade not in GRADE_RATE:\n        raise ValueError(f\"unknown grade: {grade}\")\n    return int(DAILY_ALLOWANCE[region] * days * GRADE_RATE[grade])\n",
+       "trip_app/api.py": "\"\"\"API 경로 → 처리 함수 연결표 (샘플 대상 시스템의 화면이 부르는 API).\"\"\"\n\nROUTES = {\n    \"POST /api/trips/allowance\": \"trip_app.allowance.calc_allowance\",\n    \"POST /api/trips/validate\": \"trip_app.request.validate_request\",\n    \"POST /api/settlements\": \"trip_app.settlement.settle\",\n}\n\nSCREENS = {\n    \"출장 정산 화면\": [\"POST /api/trips/allowance\", \"POST /api/settlements\"],\n    \"출장 신청 화면\": [\"POST /api/trips/validate\"],\n}\n",
+       "trip_app/request.py": "\"\"\"출장 신청서 검증.\"\"\"\nfrom datetime import date\n\nREQUIRED_FIELDS = (\"employee_id\", \"destination\", \"start_date\", \"end_date\", \"purpose\")\n\n\ndef _parse_date(value: str) -> date | None:\n    \"\"\"YYYY-MM-DD 문자열을 날짜로 읽는다. 형식이 틀리면 None.\"\"\"\n    try:\n        if len(value) != 10:\n            return None\n        return date.fromisoformat(value)\n    except (TypeError, ValueError):\n        return None\n\n\ndef validate_request(req: dict) -> list[str]:\n    \"\"\"출장 신청서의 오류 메시지 목록을 반환한다. 비어 있으면 정상.\"\"\"\n    errors = []\n    for field in REQUIRED_FIELDS:\n        if not req.get(field):\n            errors.append(f\"필수 항목 누락: {field}\")\n    dates = {}\n    for field in (\"start_date\", \"end_date\"):  # R2\n        if req.get(field):\n            parsed = _parse_date(req[field])\n            if parsed is None:\n                errors.append(f\"날짜 형식 오류: {field}\")\n            dates[field] = parsed\n    start, end = dates.get(\"start_date\"), dates.get(\"end_date\")\n    if start and end and end < start:  # R1\n        errors.append(\"종료일은 시작일 이후여야 합니다\")\n    return errors\n",
+       "trip_app/settlement.py": "\"\"\"출장 경비 정산.\"\"\"\n\n\ndef settle(expenses: list[dict]) -> int:\n    \"\"\"경비 목록의 정산 금액 합계(원)를 반환한다.\"\"\"\n    total = 0\n    for item in expenses:\n        if item[\"amount\"] < 0:\n            raise ValueError(\"amount must be >= 0\")\n        total += item[\"amount\"]\n    return total\n",
+       "trip_app/__init__.py": "\"\"\"샘플 대상 시스템: 미니 출장 관리 모듈 (데모용 가상 시스템).\"\"\"\n"
+      },
       "acceptance": {
        "passed": 4,
        "failed": 0,
        "total": 4,
-       "ms": 2673,
+       "ms": 2554,
        "exit_code": 0,
-       "summary": "4 passed in 0.33s",
+       "summary": "4 passed in 0.24s",
        "cases": [
         {
          "name": "test_r1_end_before_start_is_error",
@@ -945,9 +1259,9 @@
        "passed": 6,
        "failed": 0,
        "total": 6,
-       "ms": 2891,
+       "ms": 2393,
        "exit_code": 0,
-       "summary": "6 passed in 0.41s",
+       "summary": "6 passed in 0.22s",
        "cases": [
         {
          "name": "test_domestic_allowance_staff",
@@ -1031,7 +1345,9 @@
     "items": [
      "AI 가정 확인: 당일 출장(시작일 = 종료일)은 허용 → 요구사항에 '빠르면'만 오류로 명시되어 허용으로 판단"
     ],
-    "default": "테스트 케이스 목록 확인, 승인"
+    "default": "목록 확인, 승인",
+    "by": "PL",
+    "added": []
    },
    {
     "id": "G4",
@@ -1042,7 +1358,7 @@
   ],
   "status": "ready",
   "meta": {
-   "recorded_at": "2026-11-28T11:31:03+09:00",
+   "recorded_at": "2026-11-28T13:01:56+09:00",
    "python": "3.12.15",
    "ai_mode": "데모 응답 (사전 작성 시나리오)",
    "max_round_trips": 3,
@@ -1069,9 +1385,9 @@
    "passed": 3,
    "failed": 0,
    "total": 3,
-   "ms": 2565,
+   "ms": 2435,
    "exit_code": 0,
-   "summary": "3 passed in 0.28s",
+   "summary": "3 passed in 0.24s",
    "cases": [
     {
      "name": "test_hidden_missing_dates_only_required_errors",
@@ -1120,13 +1436,13 @@
     "step": "P4",
     "actor": "테스트 작성 AI",
     "note": "인수 테스트 4건 작성 · 변경 전 실행 3건 실패(정상)",
-    "ms": 2484,
+    "ms": 2833,
     "level": "info"
    },
    {
     "step": "G1",
     "actor": "사람(PL)",
-    "note": "설계와 인수 테스트 목록 확인 후 승인",
+    "note": "설계 · 시험 목록 확인 후 승인",
     "ms": 0,
     "level": "info"
    },
@@ -1141,7 +1457,7 @@
     "step": "P6",
     "actor": "실행기",
     "note": "1차 검사: 인수 4/4 · 회귀 6/6 → 통과",
-    "ms": 5564,
+    "ms": 4947,
     "level": "info"
    },
    {
@@ -1158,7 +1474,22 @@
     "ms": 0,
     "level": "info"
    }
-  ]
+  ],
+  "chat": {
+   "P6": [
+    {
+     "q": "당일 출장은 괜찮아?",
+     "a": "네. 종료일이 시작일보다 빠를 때만 오류라서 같은 날은 통과해요.",
+     "cite": {
+      "file": "trip_app/request.py",
+      "line": 31,
+      "text": "if start and end and end < start:  # R1",
+      "found": true,
+      "attempt": null
+     }
+    }
+   ]
+  }
  },
  {
   "issue": {
@@ -1255,6 +1586,99 @@
     "out_of_scope": [
      "음수 금액 오류 처리 유지"
     ],
+    "participants": [
+     {
+      "id": "S",
+      "name": "출장 정산 화면",
+      "kind": "screen"
+     },
+     {
+      "id": "A",
+      "name": "POST /api/settlements",
+      "kind": "api"
+     },
+     {
+      "id": "F",
+      "name": "trip_app.settlement.settle",
+      "kind": "service"
+     },
+     {
+      "id": "T",
+      "name": "TB_EXPENSE · TB_SETTLEMENT",
+      "kind": "table"
+     }
+    ],
+    "sequence": [
+     {
+      "from": "S",
+      "to": "A",
+      "label": "정산 요청"
+     },
+     {
+      "from": "A",
+      "to": "T",
+      "label": "SELECT AMOUNT · PAYMENT_TYPE"
+     },
+     {
+      "from": "A",
+      "to": "F",
+      "label": "settle(expenses)"
+     },
+     {
+      "from": "F",
+      "to": "F",
+      "label": "법인카드 제외 · 10원 미만 절사",
+      "changed": true
+     },
+     {
+      "from": "F",
+      "to": "A",
+      "label": "정산 합계"
+     },
+     {
+      "from": "A",
+      "to": "T",
+      "label": "INSERT TB_SETTLEMENT.TOTAL_AMT"
+     },
+     {
+      "from": "A",
+      "to": "S",
+      "label": "정산 금액 표시"
+     }
+    ],
+    "erd": [
+     {
+      "table": "TB_EXPENSE",
+      "cols": [
+       {
+        "name": "EXP_ID",
+        "use": "READ"
+       },
+       {
+        "name": "AMOUNT",
+        "use": "READ"
+       },
+       {
+        "name": "PAYMENT_TYPE",
+        "use": "READ",
+        "note": "corporate_card 제외"
+       }
+      ]
+     },
+     {
+      "table": "TB_SETTLEMENT",
+      "cols": [
+       {
+        "name": "TRIP_ID",
+        "use": "WRITE"
+       },
+       {
+        "name": "TOTAL_AMT",
+        "use": "WRITE"
+       }
+      ]
+     }
+    ],
     "checks": [
      {
       "pass": true,
@@ -1263,6 +1687,14 @@
      {
       "pass": true,
       "detail": "설계 속 파일이 레포에 모두 있음"
+     },
+     {
+      "pass": true,
+      "detail": "화면 · API · 함수가 레포 연결표(api.py)에 있음"
+     },
+     {
+      "pass": true,
+      "detail": "ERD 테이블 · 컬럼이 schema.sql 에 있음"
      }
     ]
    },
@@ -1287,14 +1719,18 @@
       "covers": [
        "R1"
       ],
-      "desc": "12,345원 → 12,340원"
+      "desc": "12,345원 → 12,340원",
+      "id": "C1",
+      "by": "ai"
      },
      {
       "name": "test_r2_corporate_card_excluded",
       "covers": [
        "R2"
       ],
-      "desc": "법인카드 10,000원 + 개인 5,000원 → 5,000원"
+      "desc": "법인카드 10,000원 + 개인 5,000원 → 5,000원",
+      "id": "C2",
+      "by": "ai"
      },
      {
       "name": "test_r1_r2_empty_is_zero",
@@ -1302,14 +1738,16 @@
        "R1",
        "R2"
       ],
-      "desc": "빈 목록 → 0원"
+      "desc": "빈 목록 → 0원",
+      "id": "C3",
+      "by": "ai"
      }
     ],
     "red_run": {
      "passed": 1,
      "failed": 2,
      "total": 3,
-     "ms": 2589,
+     "ms": 2873,
      "exit_code": 1,
      "summary": "2 failed, 1 passed in 0.61s",
      "cases": [
@@ -1370,13 +1808,20 @@
         "text": "--- a/trip_app/settlement.py\n+++ b/trip_app/settlement.py\n@@ -1,3 +1,8 @@\n \"\"\"출장 경비 정산.\"\"\"\n+\n+\n+def _truncate_10(amount: int) -> int:\n+    \"\"\"10원 미만 절사.\"\"\"\n+    return amount // 10 * 10\n \n \n@@ -8,4 +13,6 @@\n         if item[\"amount\"] < 0:\n             raise ValueError(\"amount must be >= 0\")\n-        total += item[\"amount\"]\n+        if item.get(\"payment\") == \"corporate_card\":  # R2\n+            continue\n+        total += _truncate_10(item[\"amount\"])  # R1\n     return total"
        }
       ],
+      "snapshot": {
+       "trip_app/allowance.py": "\"\"\"출장 일비 계산.\"\"\"\n\nDAILY_ALLOWANCE = {\"domestic\": 25000, \"overseas\": 60000}\nGRADE_RATE = {\"staff\": 1.0, \"manager\": 1.2, \"executive\": 1.5}\n\n\ndef calc_allowance(days: int, region: str, grade: str) -> int:\n    \"\"\"출장 일수, 지역, 직급으로 일비 합계(원)를 계산한다.\"\"\"\n    if days <= 0:\n        raise ValueError(\"days must be positive\")\n    if region not in DAILY_ALLOWANCE:\n        raise ValueError(f\"unknown region: {region}\")\n    if grade not in GRADE_RATE:\n        raise ValueError(f\"unknown grade: {grade}\")\n    return int(DAILY_ALLOWANCE[region] * days * GRADE_RATE[grade])\n",
+       "trip_app/api.py": "\"\"\"API 경로 → 처리 함수 연결표 (샘플 대상 시스템의 화면이 부르는 API).\"\"\"\n\nROUTES = {\n    \"POST /api/trips/allowance\": \"trip_app.allowance.calc_allowance\",\n    \"POST /api/trips/validate\": \"trip_app.request.validate_request\",\n    \"POST /api/settlements\": \"trip_app.settlement.settle\",\n}\n\nSCREENS = {\n    \"출장 정산 화면\": [\"POST /api/trips/allowance\", \"POST /api/settlements\"],\n    \"출장 신청 화면\": [\"POST /api/trips/validate\"],\n}\n",
+       "trip_app/request.py": "\"\"\"출장 신청서 검증.\"\"\"\n\nREQUIRED_FIELDS = (\"employee_id\", \"destination\", \"start_date\", \"end_date\", \"purpose\")\n\n\ndef validate_request(req: dict) -> list[str]:\n    \"\"\"출장 신청서의 오류 메시지 목록을 반환한다. 비어 있으면 정상.\"\"\"\n    errors = []\n    for field in REQUIRED_FIELDS:\n        if not req.get(field):\n            errors.append(f\"필수 항목 누락: {field}\")\n    return errors\n",
+       "trip_app/settlement.py": "\"\"\"출장 경비 정산.\"\"\"\n\n\ndef _truncate_10(amount: int) -> int:\n    \"\"\"10원 미만 절사.\"\"\"\n    return amount // 10 * 10\n\n\ndef settle(expenses: list[dict]) -> int:\n    \"\"\"경비 목록의 정산 금액 합계(원)를 반환한다.\"\"\"\n    total = 0\n    for item in expenses:\n        if item[\"amount\"] < 0:\n            raise ValueError(\"amount must be >= 0\")\n        if item.get(\"payment\") == \"corporate_card\":  # R2\n            continue\n        total += _truncate_10(item[\"amount\"])  # R1\n    return total\n",
+       "trip_app/__init__.py": "\"\"\"샘플 대상 시스템: 미니 출장 관리 모듈 (데모용 가상 시스템).\"\"\"\n"
+      },
       "acceptance": {
        "passed": 3,
        "failed": 0,
        "total": 3,
-       "ms": 2453,
+       "ms": 2656,
        "exit_code": 0,
-       "summary": "3 passed in 0.23s",
+       "summary": "3 passed in 0.29s",
        "cases": [
         {
          "name": "test_r1_truncate_below_10_won",
@@ -1402,9 +1847,9 @@
        "passed": 6,
        "failed": 0,
        "total": 6,
-       "ms": 2463,
+       "ms": 2350,
        "exit_code": 0,
-       "summary": "6 passed in 0.30s",
+       "summary": "6 passed in 0.21s",
        "cases": [
         {
          "name": "test_domestic_allowance_staff",
@@ -1456,7 +1901,9 @@
       "severity": "중간",
       "text": "절사를 항목마다 하고 있어 합계 기준 절사와 결과가 다를 수 있음 — 요구사항 문구(합계 절사) 확인 필요",
       "quote": "total += _truncate_10(item[\"amount\"])",
-      "quote_found": true
+      "quote_found": true,
+      "file": "trip_app/settlement.py",
+      "line": 17
      }
     ],
     "facts": [
@@ -1495,18 +1942,20 @@
     "items": [
      "위험 등급 높음('정산·결제' 관련 금액 변경 → 높음) → 재무 담당 확인 후 승인"
     ],
-    "default": "테스트 케이스 목록 확인, 승인"
+    "default": "재무 담당 확인, 승인",
+    "by": "PL",
+    "added": []
    },
    {
     "id": "G4",
     "name": "배포 승인",
     "after": "P7",
-    "default": "다음 정기 배포에 포함"
+    "default": "재무 확인 후 배포"
    }
   ],
   "status": "ready",
   "meta": {
-   "recorded_at": "2026-11-28T11:31:14+09:00",
+   "recorded_at": "2026-11-28T13:02:07+09:00",
    "python": "3.12.15",
    "ai_mode": "데모 응답 (사전 작성 시나리오)",
    "max_round_trips": 3,
@@ -1533,9 +1982,9 @@
    "passed": 3,
    "failed": 1,
    "total": 4,
-   "ms": 2776,
+   "ms": 2660,
    "exit_code": 1,
-   "summary": "1 failed, 3 passed in 0.49s",
+   "summary": "1 failed, 3 passed in 0.43s",
    "cases": [
     {
      "name": "test_hidden_truncate_on_total_not_each_item",
@@ -1590,13 +2039,13 @@
     "step": "P4",
     "actor": "테스트 작성 AI",
     "note": "인수 테스트 3건 작성 · 변경 전 실행 2건 실패(정상)",
-    "ms": 2589,
+    "ms": 2873,
     "level": "info"
    },
    {
     "step": "G1",
     "actor": "사람(PL)",
-    "note": "설계와 인수 테스트 목록 확인 후 승인",
+    "note": "설계 · 시험 목록 확인 후 승인",
     "ms": 0,
     "level": "info"
    },
@@ -1611,7 +2060,7 @@
     "step": "P6",
     "actor": "실행기",
     "note": "1차 검사: 인수 3/3 · 회귀 6/6 → 통과",
-    "ms": 4916,
+    "ms": 5006,
     "level": "info"
    },
    {
@@ -1628,7 +2077,22 @@
     "ms": 0,
     "level": "info"
    }
-  ]
+  ],
+  "chat": {
+   "P7": [
+    {
+     "q": "절사는 어디서 해?",
+     "a": "항목마다 _truncate_10을 적용해요. 요구사항이 '합계' 절사라면 여러 항목일 때 결과가 달라질 수 있어요.",
+     "cite": {
+      "file": "trip_app/settlement.py",
+      "line": 17,
+      "text": "total += _truncate_10(item[\"amount\"])  # R1",
+      "found": true,
+      "attempt": null
+     }
+    }
+   ]
+  }
  },
  {
   "issue": {
@@ -1724,7 +2188,7 @@
   ],
   "status": "human_only",
   "meta": {
-   "recorded_at": "2026-11-28T11:31:25+09:00",
+   "recorded_at": "2026-11-28T13:02:17+09:00",
    "python": "3.12.15",
    "ai_mode": "데모 응답 (사전 작성 시나리오)",
    "max_round_trips": 3,
@@ -1769,6 +2233,15 @@
     "ms": 0,
     "level": "warn"
    }
-  ]
+  ],
+  "chat": {
+   "P2": [
+    {
+     "q": "왜 AI가 안 고쳐?",
+     "a": "데이터 삭제와 결재 권한 변경이 들어 있어서 정책상 자동 처리 대상이 아니에요. 인사 · 보안 담당 검토로 넘겼어요.",
+     "cite": null
+    }
+   ]
+  }
  }
 ]

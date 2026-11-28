@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Ctx } from '../App'
+import type { Ctx } from '../V1App'
 import { CSV_HEADER, REGRESSION_APIS } from '../data'
 import { artifactsOf, attemptsOf, hms, unit } from '../engine'
 import { STAGE_INFO } from '../data'

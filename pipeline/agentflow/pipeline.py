@@ -61,7 +61,34 @@ class Recorder:
         self.timeline.append({"step": step, "actor": actor, "note": note, "ms": ms, "level": level})
 
 
-def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path, names: list[str]) -> dict:
+def _schema(target: Path) -> dict[str, set[str]]:
+    """db/schema.sql 의 테이블 → 컬럼 목록."""
+    tables: dict[str, set[str]] = {}
+    f = target / "db" / "schema.sql"
+    sql = f.read_text(encoding="utf-8") if f.exists() else ""
+    for name, body in re.findall(r"CREATE TABLE (\w+) \((.*?)\);", sql, re.S):
+        tables[name] = {ln.split()[0] for ln in body.strip().splitlines() if ln.strip() and not ln.strip().startswith("--")}
+    return tables
+
+
+def _routes(target: Path) -> dict:
+    ns: dict = {}
+    api = target / "trip_app" / "api.py"
+    if api.exists():
+        exec(compile(api.read_text(encoding="utf-8"), str(api), "exec"), ns)
+    return {"routes": ns.get("ROUTES", {}), "screens": ns.get("SCREENS", {})}
+
+
+def find_line(text: str, needle: str) -> int:
+    for i, ln in enumerate(text.splitlines(), 1):
+        if needle.strip() and needle.strip() in ln:
+            return i
+    return 0
+
+
+def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path, names: list[str],
+              human: dict | None = None, chat: dict | None = None) -> dict:
+    human = human or {}
     rec = Recorder()
     issue_id = issue["issue_id"]
     ws = Workspace(target, work_root / issue_id)
@@ -103,6 +130,7 @@ def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path,
                              "default": "담당 부서(인사 · 보안) 검토 요청"})
         rec.log("P2", "실행기", "자동 처리 제외 대상 → 공정 중단, 사람에게 이관", level="warn")
         out["timeline"] = rec.timeline
+        out["chat"] = _resolve_chat(chat, ws, {}, target)
         return out
 
     # P3 설계 · 추적 ----------------------------------------------------------
@@ -115,6 +143,19 @@ def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path,
         {"pass": all(r in covered for r in req_ids), "detail": f"요구사항 {len([r for r in req_ids if r in covered])}/{len(req_ids)}개가 설계 변경에 연결됨"},
         {"pass": not missing_files, "detail": "설계 속 파일이 레포에 모두 있음" if not missing_files else f"없는 파일: {missing_files}"},
     ]
+    if design.get("participants"):
+        rt = _routes(target)
+        schema = _schema(target)
+        parts = {pp["kind"]: pp["name"] for pp in design["participants"]}
+        api_ok = parts.get("api") in rt["routes"]
+        fn_ok = parts.get("service") in rt["routes"].values()
+        scr_ok = parts.get("api") in rt["screens"].get(parts.get("screen"), [])
+        bad_cols = [f"{t['table']}.{c['name']}" for t in design.get("erd", []) for c in t["cols"]
+                    if c["use"] != "NEW" and c["name"] not in schema.get(t["table"], set())]
+        design_checks += [
+            {"pass": scr_ok and api_ok and fn_ok, "detail": "화면 · API · 함수가 레포 연결표(api.py)에 있음"},
+            {"pass": not bad_cols, "detail": "ERD 테이블 · 컬럼이 schema.sql 에 있음" if not bad_cols else f"없는 컬럼: {bad_cols}"},
+        ]
     out["steps"]["P3"] = {**design, "checks": design_checks}
     rec.log("P3", "설계 AI", f"변경 {len(design['changes'])}건 · 추적 {'통과' if all(c['pass'] for c in design_checks) else '실패'}")
 
@@ -131,9 +172,10 @@ def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path,
         {"pass": all(r in marked for r in req_ids), "detail": "테스트 코드의 # covers 주석이 요구사항과 일치"},
         {"pass": red["failed"] > 0, "detail": f"변경 전 코드에서 {red['failed']}/{red['total']}건 실패 (테스트가 변경을 실제로 검사함)"},
     ]
+    cases = [dict(c, id=f"C{i + 1}", by="ai") for i, c in enumerate(tests["cases"])]
     out["steps"]["P4"] = {"role": "test_writer", "writes": writes,
                           "files": [{"path": p, "content": ws.read(p)} for p in test_files],
-                          "cases": tests["cases"], "red_run": red, "checks": test_checks,
+                          "cases": cases, "red_run": red, "checks": test_checks,
                           "digest": ws.digest("tests")}
     rec.log("P4", "테스트 작성 AI", f"인수 테스트 {len(tests['cases'])}건 작성 · 변경 전 실행 {red['failed']}건 실패(정상)", red["ms"])
 
@@ -141,9 +183,26 @@ def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path,
     g1_items = [f"AI 가정 확인: {q}" for q in analysis.get("questions", [])]
     if final == "높음":
         g1_items.append(f"위험 등급 높음({rule['reason']}) → 재무 담당 확인 후 승인")
+    g1 = human.get("G1", {})
+    added = []
+    for k, c in enumerate(g1.get("add_cases", [])):
+        # 사람이 추가한 케이스도 시험 파일에는 테스트 작성 역할이 넣는다 (코딩 역할은 여전히 읽기만)
+        path = test_files[0]
+        ws.write("test_writer", path, ws.read(path) + c["code"])
+        added.append({"name": c["name"], "covers": c["covers"], "desc": c["desc"], "id": f"P{k + 1}", "by": "human"})
+    if added:
+        red2 = run_pytest(ws.root, test_files)
+        p4 = out["steps"]["P4"]
+        p4["cases"] += added
+        p4["red_run"] = red2
+        p4["files"] = [{"path": p, "content": ws.read(p)} for p in test_files]
+        p4["digest"] = ws.digest("tests")
+        p4["checks"][2] = {"pass": red2["failed"] > 0,
+                           "detail": f"변경 전 코드에서 {red2['failed']}/{red2['total']}건 실패 (테스트가 변경을 실제로 검사함)"}
     out["gates"].append({"id": "G1", "name": "설계 · 테스트 목록 승인", "after": "P4", "items": g1_items,
-                         "default": "테스트 케이스 목록 확인, 승인"})
-    rec.log("G1", "사람(PL)", "설계와 인수 테스트 목록 확인 후 승인")
+                         "default": g1.get("comment", "테스트 케이스 목록 확인, 승인"), "by": g1.get("by", "PL"),
+                         "added": added})
+    rec.log("G1", "사람(PL)", "설계 · 시험 목록 확인 후 승인" + (f" · 케이스 {len(added)}건 추가" if added else ""))
 
     # P5/P6 코딩 ↔ 검사 왕복 ---------------------------------------------------
     regression = ["tests/test_basic.py"]
@@ -162,7 +221,8 @@ def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path,
         ok = acc["failed"] == 0 and reg["failed"] == 0 and acc["total"] > 0
         fails = [c for c in acc["cases"] + reg["cases"] if c["outcome"] != "passed"]
         feedback = "\n".join(f"{c['name']}: {c['message']}" for c in fails)
-        attempts.append({"n": n, "note": code["note"], "writes": wr, "diffs": diffs,
+        snapshot = {p.relative_to(ws.root).as_posix(): p.read_text(encoding="utf-8") for p in (ws.root / "trip_app").glob("*.py")}
+        attempts.append({"n": n, "note": code["note"], "writes": wr, "diffs": diffs, "snapshot": snapshot,
                          "acceptance": acc, "regression": reg, "passed": ok, "feedback": feedback})
         rec.log("P5", "코딩 AI", f"{n}차 수정: {code['note']}")
         for w in wr:
@@ -195,7 +255,15 @@ def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path,
     planned = sorted({c["file"] for c in design["changes"]})
     changed = sorted(d["path"] for d in final_diffs)
     code_now = "\n".join(ws.read(d["path"]) for d in final_diffs)
-    findings = [dict(f, quote_found=bool(f.get("quote")) and f["quote"] in code_now) for f in review["findings"]]
+    findings = []
+    for f in review["findings"]:
+        where = ("", 0)
+        for d in final_diffs:
+            ln = find_line(ws.read(d["path"]), f.get("quote", ""))
+            if f.get("quote") and ln:
+                where = (d["path"], ln)
+                break
+        findings.append(dict(f, quote_found=bool(f.get("quote")) and f["quote"] in code_now, file=where[0], line=where[1]))
     blocked = sum(1 for a in attempts for w in a["writes"] if not w["allowed"])
     facts = [
         {"pass": set(changed) <= set(planned), "detail": f"실제 변경 파일 {changed} ⊆ 설계 계획 {planned}"},
@@ -218,9 +286,33 @@ def run_issue(issue: dict, llm, target: Path, hidden_dir: Path, work_root: Path,
 
     # G4 배포 승인 -------------------------------------------------------------
     answer = llm.ask("answer", {"issue_id": issue_id})["answer"]
-    out["gates"].append({"id": "G4", "name": "배포 승인", "after": "P7", "default": "다음 정기 배포에 포함"})
+    out["gates"].append({"id": "G4", "name": "배포 승인", "after": "P7",
+                         "default": human.get("G4", {}).get("comment", "다음 정기 배포에 포함")})
     out["answer"] = answer
     out["status"] = "ready"
     rec.log("G4", "사람(PL)", "배포 승인 → 요청자 답변 발송")
     out["timeline"] = rec.timeline
+    out["chat"] = _resolve_chat(chat, ws, {a["n"]: a for a in attempts}, target)
+    return out
+
+
+def _resolve_chat(chat: dict | None, ws: Workspace, attempts: dict, target: Path) -> dict:
+    """녹화 답변의 인용(src)을 실제 코드에서 찾아 줄 번호와 확인 여부를 붙인다."""
+    out = {}
+    for step, items in (chat or {}).items():
+        res = []
+        for it in items:
+            src = it.get("src")
+            cite = None
+            if src:
+                if src.get("attempt"):
+                    a = attempts.get(src["attempt"])
+                    text = a["snapshot"].get(src["file"], "") if a else ""
+                else:
+                    text = ws.read(src["file"])
+                line = find_line(text, src["text"])
+                cite = {"file": src["file"], "line": line, "text": src["text"].strip(), "found": line > 0,
+                        "attempt": src.get("attempt")}
+            res.append({"q": it["q"], "a": it["a"], "cite": cite})
+        out[step] = res
     return out

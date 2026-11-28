@@ -829,3 +829,65 @@ export function parseTestPlanReview(content: string, reqIds: string[], elapsedMs
     },
   }
 }
+
+// ── ⑦ (기말) 공정 챗봇 — 지금 보고 있는 단계의 기록 · 코드만 근거로 답하고, 인용한 코드 줄을 실행기가 대조한다 ──
+export interface StepAnswer extends Meta {
+  answer: string
+  cite: { file: string; line: number; text: string } | null
+  citeCheck: Check
+}
+
+export async function runStepChat(
+  stepName: string,
+  context: string,
+  files: Record<string, string>,
+  question: string,
+  onProgress?: OnProgress,
+): Promise<StepAnswer | AiFailure> {
+  const code = Object.entries(files)
+    .map(([f, src]) => `[${f}]\n` + src.split('\n').map((l, i) => `${i + 1}: ${l}`).join('\n'))
+    .join('\n\n')
+    .slice(0, 9000)
+  const r = await streamChat(
+    [
+      { role: 'system', content: ROLE('공정 안내') + ' 설명 없이 JSON 객체 하나만 출력한다.' },
+      {
+        role: 'user',
+        content: [
+          `[지금 단계] ${stepName}`,
+          '[단계 기록]',
+          context.slice(0, 4000),
+          '',
+          '[코드 (줄 번호: 내용)]',
+          code,
+          '',
+          `[질문] ${question.trim()}`,
+          '',
+          '[할 일] 위 기록과 코드만 근거로 2~3문장으로 답한다. 근거가 된 코드 한 줄을 파일과 줄 번호로 인용한다. 근거가 없으면 cite는 null.',
+          '[출력 형식] {"answer":"","cite":{"file":"","line":0}}',
+        ].join('\n'),
+      },
+    ],
+    onProgress,
+  )
+  if (!r.ok) return r
+  try {
+    const j = parseJson(r.content)
+    const answer = String(j.answer ?? '').trim()
+    if (!answer) return { ok: false, reason: 'AI 응답 형식 오류 (answer 없음)', raw: r.content }
+    let cite: StepAnswer['cite'] = null
+    let citeCheck: Check = { pass: true, detail: '인용 없음' }
+    if (j.cite && j.cite.file) {
+      const file = String(j.cite.file)
+      const line = Number(j.cite.line) || 0
+      const text = (files[file] ?? '').split('\n')[line - 1] ?? ''
+      cite = { file, line, text: text.trim() }
+      citeCheck = text.trim()
+        ? { pass: true, detail: `${file}:${line} 실제 코드 줄 확인` }
+        : { pass: false, detail: `${file}:${line} 줄이 코드에 없음 → 인용 보류` }
+    }
+    return { ...meta(r.content, r.elapsedMs), answer, cite, citeCheck }
+  } catch (e) {
+    return { ok: false, reason: `AI 응답 해석 실패 (${e instanceof Error ? e.message : e})`, raw: r.content }
+  }
+}

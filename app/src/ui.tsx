@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Issue, Priority } from './data'
 import type { Run, StageView } from './engine'
-import type { Ctx } from './App'
+import type { Ctx } from './V1App'
 
 export const PRIORITY_KO: Record<Priority, string> = { high: '높음', medium: '보통', low: '낮음' }
 export const deptOf = (i: Issue) => i.requester.split('/')[0].trim()

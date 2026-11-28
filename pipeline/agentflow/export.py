@@ -20,11 +20,14 @@ def main():
     data = HERE / "sample_data"
     issues = json.loads((data / "issues.json").read_text(encoding="utf-8"))
     names = json.loads((data / "directory.json").read_text(encoding="utf-8"))["names"]
+    human = json.loads((data / "human_inputs.json").read_text(encoding="utf-8"))
+    chat = json.loads((data / "chat_recorded.json").read_text(encoding="utf-8"))
     llm = get_llm(data / "demo_script")
     work = HERE / "_work"
     runs = []
     for issue in issues:
-        r = run_issue(issue, llm, HERE / "sample_target", data / "hidden_checks", work, names)
+        r = run_issue(issue, llm, HERE / "sample_target", data / "hidden_checks", work, names,
+                      human.get(issue["issue_id"], {}), chat.get(issue["issue_id"], {}))
         runs.append(r)
         hid = r.get("hidden")
         print(f"{issue['issue_id']}: {r['status']}"

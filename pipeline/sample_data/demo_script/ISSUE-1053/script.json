@@ -2,8 +2,20 @@
   "analysis": {
     "summary": "정산 합계를 10원 미만 절사하고, 법인카드로 결제한 경비는 합계에서 뺀다.",
     "requirements": [
-      {"id": "R1", "text": "정산 합계를 10원 미만 절사한다", "ac": ["AC-1"]},
-      {"id": "R2", "text": "payment가 corporate_card인 경비는 합계에서 제외한다", "ac": ["AC-2"]}
+      {
+        "id": "R1",
+        "text": "정산 합계를 10원 미만 절사한다",
+        "ac": [
+          "AC-1"
+        ]
+      },
+      {
+        "id": "R2",
+        "text": "payment가 corporate_card인 경비는 합계에서 제외한다",
+        "ac": [
+          "AC-2"
+        ]
+      }
     ],
     "risk": "보통",
     "risk_reason": "정산 금액 계산 변경 · 함수 1개",
@@ -12,26 +24,161 @@
   "design": {
     "approach": "경비를 돌면서 법인카드 결제분은 건너뛰고, 금액을 10원 단위로 절사해 더한다.",
     "changes": [
-      {"file": "trip_app/settlement.py", "change": "법인카드(corporate_card) 결제분 제외", "covers": ["R2"]},
-      {"file": "trip_app/settlement.py", "change": "_truncate_10 도우미로 10원 미만 절사", "covers": ["R1"]}
+      {
+        "file": "trip_app/settlement.py",
+        "change": "법인카드(corporate_card) 결제분 제외",
+        "covers": [
+          "R2"
+        ]
+      },
+      {
+        "file": "trip_app/settlement.py",
+        "change": "_truncate_10 도우미로 10원 미만 절사",
+        "covers": [
+          "R1"
+        ]
+      }
     ],
-    "out_of_scope": ["음수 금액 오류 처리 유지"]
+    "out_of_scope": [
+      "음수 금액 오류 처리 유지"
+    ],
+    "participants": [
+      {
+        "id": "S",
+        "name": "출장 정산 화면",
+        "kind": "screen"
+      },
+      {
+        "id": "A",
+        "name": "POST /api/settlements",
+        "kind": "api"
+      },
+      {
+        "id": "F",
+        "name": "trip_app.settlement.settle",
+        "kind": "service"
+      },
+      {
+        "id": "T",
+        "name": "TB_EXPENSE · TB_SETTLEMENT",
+        "kind": "table"
+      }
+    ],
+    "sequence": [
+      {
+        "from": "S",
+        "to": "A",
+        "label": "정산 요청"
+      },
+      {
+        "from": "A",
+        "to": "T",
+        "label": "SELECT AMOUNT · PAYMENT_TYPE"
+      },
+      {
+        "from": "A",
+        "to": "F",
+        "label": "settle(expenses)"
+      },
+      {
+        "from": "F",
+        "to": "F",
+        "label": "법인카드 제외 · 10원 미만 절사",
+        "changed": true
+      },
+      {
+        "from": "F",
+        "to": "A",
+        "label": "정산 합계"
+      },
+      {
+        "from": "A",
+        "to": "T",
+        "label": "INSERT TB_SETTLEMENT.TOTAL_AMT"
+      },
+      {
+        "from": "A",
+        "to": "S",
+        "label": "정산 금액 표시"
+      }
+    ],
+    "erd": [
+      {
+        "table": "TB_EXPENSE",
+        "cols": [
+          {
+            "name": "EXP_ID",
+            "use": "READ"
+          },
+          {
+            "name": "AMOUNT",
+            "use": "READ"
+          },
+          {
+            "name": "PAYMENT_TYPE",
+            "use": "READ",
+            "note": "corporate_card 제외"
+          }
+        ]
+      },
+      {
+        "table": "TB_SETTLEMENT",
+        "cols": [
+          {
+            "name": "TRIP_ID",
+            "use": "WRITE"
+          },
+          {
+            "name": "TOTAL_AMT",
+            "use": "WRITE"
+          }
+        ]
+      }
+    ]
   },
   "tests": {
     "file": "tests/acceptance/test_issue_1053.py",
     "cases": [
-      {"name": "test_r1_truncate_below_10_won", "covers": ["R1"], "desc": "12,345원 → 12,340원"},
-      {"name": "test_r2_corporate_card_excluded", "covers": ["R2"], "desc": "법인카드 10,000원 + 개인 5,000원 → 5,000원"},
-      {"name": "test_r1_r2_empty_is_zero", "covers": ["R1", "R2"], "desc": "빈 목록 → 0원"}
+      {
+        "name": "test_r1_truncate_below_10_won",
+        "covers": [
+          "R1"
+        ],
+        "desc": "12,345원 → 12,340원"
+      },
+      {
+        "name": "test_r2_corporate_card_excluded",
+        "covers": [
+          "R2"
+        ],
+        "desc": "법인카드 10,000원 + 개인 5,000원 → 5,000원"
+      },
+      {
+        "name": "test_r1_r2_empty_is_zero",
+        "covers": [
+          "R1",
+          "R2"
+        ],
+        "desc": "빈 목록 → 0원"
+      }
     ]
   },
   "coding_attempts": [
-    {"note": "법인카드 제외와 10원 절사 구현.", "files": ["trip_app/settlement.py"]}
+    {
+      "note": "법인카드 제외와 10원 절사 구현.",
+      "files": [
+        "trip_app/settlement.py"
+      ]
+    }
   ],
   "review": {
     "verdict": "approve",
     "findings": [
-      {"severity": "중간", "text": "절사를 항목마다 하고 있어 합계 기준 절사와 결과가 다를 수 있음 — 요구사항 문구(합계 절사) 확인 필요", "quote": "total += _truncate_10(item[\"amount\"])"}
+      {
+        "severity": "중간",
+        "text": "절사를 항목마다 하고 있어 합계 기준 절사와 결과가 다를 수 있음 — 요구사항 문구(합계 절사) 확인 필요",
+        "quote": "total += _truncate_10(item[\"amount\"])"
+      }
     ]
   },
   "answer": "정산 합계 10원 미만 절사와 법인카드 결제분 제외를 반영했습니다."

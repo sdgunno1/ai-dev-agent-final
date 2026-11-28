@@ -2,32 +2,168 @@
   "analysis": {
     "summary": "출장 신청서에서 종료일이 시작일보다 빠르거나 날짜 형식이 틀리면 오류를 돌려준다.",
     "requirements": [
-      {"id": "R1", "text": "종료일 < 시작일이면 '종료일은 시작일 이후여야 합니다' 오류를 추가한다", "ac": ["AC-1"]},
-      {"id": "R2", "text": "시작일·종료일이 YYYY-MM-DD가 아니면 '날짜 형식 오류: 항목명' 오류를 추가한다", "ac": ["AC-2"]}
+      {
+        "id": "R1",
+        "text": "종료일 < 시작일이면 '종료일은 시작일 이후여야 합니다' 오류를 추가한다",
+        "ac": [
+          "AC-1"
+        ]
+      },
+      {
+        "id": "R2",
+        "text": "시작일·종료일이 YYYY-MM-DD가 아니면 '날짜 형식 오류: 항목명' 오류를 추가한다",
+        "ac": [
+          "AC-2"
+        ]
+      }
     ],
     "risk": "낮음",
     "risk_reason": "입력 검증 추가 · 함수 1개, 기존 정상 신청서 결과는 바뀌지 않음",
-    "questions": ["당일 출장(시작일 = 종료일)은 허용 → 요구사항에 '빠르면'만 오류로 명시되어 허용으로 판단"]
+    "questions": [
+      "당일 출장(시작일 = 종료일)은 허용 → 요구사항에 '빠르면'만 오류로 명시되어 허용으로 판단"
+    ]
   },
   "design": {
     "approach": "필수 항목 검사 뒤 날짜 두 개를 date.fromisoformat으로 읽고, 둘 다 읽히면 순서를 비교한다.",
     "changes": [
-      {"file": "trip_app/request.py", "change": "_parse_date 도우미 추가, 형식 오류 메시지", "covers": ["R2"]},
-      {"file": "trip_app/request.py", "change": "종료일 < 시작일 비교 오류 메시지", "covers": ["R1"]}
+      {
+        "file": "trip_app/request.py",
+        "change": "_parse_date 도우미 추가, 형식 오류 메시지",
+        "covers": [
+          "R2"
+        ]
+      },
+      {
+        "file": "trip_app/request.py",
+        "change": "종료일 < 시작일 비교 오류 메시지",
+        "covers": [
+          "R1"
+        ]
+      }
     ],
-    "out_of_scope": ["필수 항목 메시지 변경 없음"]
+    "out_of_scope": [
+      "필수 항목 메시지 변경 없음"
+    ],
+    "participants": [
+      {
+        "id": "S",
+        "name": "출장 신청 화면",
+        "kind": "screen"
+      },
+      {
+        "id": "A",
+        "name": "POST /api/trips/validate",
+        "kind": "api"
+      },
+      {
+        "id": "F",
+        "name": "trip_app.request.validate_request",
+        "kind": "service"
+      },
+      {
+        "id": "T",
+        "name": "TB_TRIP",
+        "kind": "table"
+      }
+    ],
+    "sequence": [
+      {
+        "from": "S",
+        "to": "A",
+        "label": "신청서 제출"
+      },
+      {
+        "from": "A",
+        "to": "F",
+        "label": "validate_request(req)"
+      },
+      {
+        "from": "F",
+        "to": "F",
+        "label": "날짜 형식 · 순서 검사",
+        "changed": true
+      },
+      {
+        "from": "F",
+        "to": "A",
+        "label": "오류 목록"
+      },
+      {
+        "from": "A",
+        "to": "T",
+        "label": "INSERT TB_TRIP (오류 없을 때)"
+      },
+      {
+        "from": "A",
+        "to": "S",
+        "label": "오류 표시"
+      }
+    ],
+    "erd": [
+      {
+        "table": "TB_TRIP",
+        "cols": [
+          {
+            "name": "TRIP_ID",
+            "use": "WRITE"
+          },
+          {
+            "name": "EMP_NO",
+            "use": "WRITE"
+          },
+          {
+            "name": "START_DT",
+            "use": "WRITE"
+          },
+          {
+            "name": "END_DT",
+            "use": "WRITE"
+          }
+        ]
+      }
+    ]
   },
   "tests": {
     "file": "tests/acceptance/test_issue_1052.py",
     "cases": [
-      {"name": "test_r1_end_before_start_is_error", "covers": ["R1"], "desc": "12-05 → 12-03 신청은 오류"},
-      {"name": "test_r1_same_day_trip_is_ok", "covers": ["R1"], "desc": "당일 출장은 정상"},
-      {"name": "test_r2_bad_date_format", "covers": ["R2"], "desc": "2026/12/01 은 형식 오류"},
-      {"name": "test_r2_bad_format_no_order_error", "covers": ["R1", "R2"], "desc": "형식 오류면 순서 비교는 하지 않음"}
+      {
+        "name": "test_r1_end_before_start_is_error",
+        "covers": [
+          "R1"
+        ],
+        "desc": "12-05 → 12-03 신청은 오류"
+      },
+      {
+        "name": "test_r1_same_day_trip_is_ok",
+        "covers": [
+          "R1"
+        ],
+        "desc": "당일 출장은 정상"
+      },
+      {
+        "name": "test_r2_bad_date_format",
+        "covers": [
+          "R2"
+        ],
+        "desc": "2026/12/01 은 형식 오류"
+      },
+      {
+        "name": "test_r2_bad_format_no_order_error",
+        "covers": [
+          "R1",
+          "R2"
+        ],
+        "desc": "형식 오류면 순서 비교는 하지 않음"
+      }
     ]
   },
   "coding_attempts": [
-    {"note": "날짜 읽기 도우미와 두 가지 오류 메시지 추가.", "files": ["trip_app/request.py"]}
+    {
+      "note": "날짜 읽기 도우미와 두 가지 오류 메시지 추가.",
+      "files": [
+        "trip_app/request.py"
+      ]
+    }
   ],
   "review": {
     "verdict": "approve",

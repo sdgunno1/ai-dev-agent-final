@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Ctx, Speed } from '../App'
+import type { Ctx, Speed } from '../V1App'
 import { METRICS, R1042, REGRESSION_APIS, SAMPLE_ISSUES, SCENARIO_HINT, STAGE_INFO } from '../data'
 import type { Issue, IssueType, StageId } from '../data'
 import { artifactsOf, hm, implToReadyMinutes, riskOf } from '../engine'

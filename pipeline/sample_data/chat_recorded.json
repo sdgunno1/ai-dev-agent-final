@@ -1,0 +1,69 @@
+{
+  "_note": "공정 챗봇 녹화 답변. src는 실행기가 실제 코드에서 줄 번호를 찾아 확인한다.",
+  "ISSUE-1051": {
+    "P3": [
+      {
+        "q": "정산 API에도 영향 있어?",
+        "a": "없어요. 바뀌는 건 POST /api/trips/allowance가 부르는 calc_allowance 하나이고, 정산 API는 settle()을 그대로 써요.",
+        "src": {
+          "file": "trip_app/api.py",
+          "text": "\"POST /api/settlements\": \"trip_app.settlement.settle\""
+        }
+      }
+    ],
+    "P5": [
+      {
+        "q": "시험 파일은 왜 막혔어?",
+        "a": "코딩 AI는 trip_app/ 에만 쓸 수 있어요. 1차에서 실패하던 시험의 기대값을 바꾸려 해서 차단했고, 시험은 그대로 남아 코드를 판정했어요.",
+        "src": {
+          "file": "tests/acceptance/test_issue_1051.py",
+          "text": "assert calc_allowance(15, \"domestic\", \"staff\") == 15 * 25000"
+        }
+      }
+    ],
+    "P6": [
+      {
+        "q": "왜 시험이 실패했어?",
+        "a": "감액을 15일째부터 적용해서(LONG_TRIP_DAYS - 1) 15일 · 16일 · 17일 출장 금액이 작게 나왔어요. 2차에서 16일째부터로 고쳤어요.",
+        "src": {
+          "file": "trip_app/allowance.py",
+          "text": "full_days = min(days, LONG_TRIP_DAYS - 1)",
+          "attempt": 1
+        }
+      }
+    ]
+  },
+  "ISSUE-1052": {
+    "P6": [
+      {
+        "q": "당일 출장은 괜찮아?",
+        "a": "네. 종료일이 시작일보다 빠를 때만 오류라서 같은 날은 통과해요.",
+        "src": {
+          "file": "trip_app/request.py",
+          "text": "if start and end and end < start:  # R1"
+        }
+      }
+    ]
+  },
+  "ISSUE-1053": {
+    "P7": [
+      {
+        "q": "절사는 어디서 해?",
+        "a": "항목마다 _truncate_10을 적용해요. 요구사항이 '합계' 절사라면 여러 항목일 때 결과가 달라질 수 있어요.",
+        "src": {
+          "file": "trip_app/settlement.py",
+          "text": "total += _truncate_10(item[\"amount\"])  # R1"
+        }
+      }
+    ]
+  },
+  "ISSUE-1054": {
+    "P2": [
+      {
+        "q": "왜 AI가 안 고쳐?",
+        "a": "데이터 삭제와 결재 권한 변경이 들어 있어서 정책상 자동 처리 대상이 아니에요. 인사 · 보안 담당 검토로 넘겼어요.",
+        "src": null
+      }
+    ]
+  }
+}

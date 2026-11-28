@@ -1,0 +1,492 @@
+// 단계별 화면 — 그림 먼저, 설명 줄 없이
+import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { LIVE_TESTPLAN } from '../recorded/types'
+import type { Attempt, Check, Diff, RecRun } from '../recorded/types'
+import { parseTestPlanReview } from '../liveAi'
+import { Erd, FileMap, SeqDiagram } from './diagrams'
+import { caseOf, gradeT } from './model'
+import type { Ev } from './model'
+
+export function Checks({ items }: { items: Check[] }) {
+  return (
+    <ul className="x-checks">
+      {items.map(c => (
+        <li key={c.detail} className={c.pass ? 'ok' : 'bad'}>
+          <i>{c.pass ? '✓' : '✕'}</i>
+          {c.detail}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const Sec = ({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) => (
+  <section className="x-sec">
+    <div className="x-sec-h">
+      <b>{title}</b>
+      {right}
+    </div>
+    {children}
+  </section>
+)
+
+/** 단계 헤더 옆 경고 · 칩 */
+export function stepHead(r: RecRun, ev: Ev): { agent: string; warn?: string; good?: string; chip: string } {
+  const at = r.steps.P5?.attempts ?? []
+  const a = ev.n ? at.find(x => x.n === ev.n) : undefined
+  const max = r.meta.max_round_trips
+  switch (ev.key) {
+    case 'P1':
+      return { agent: '실행기 · 규칙 + 인사 디렉터리', good: `개인정보 ${r.steps.P1.findings.length}건 가림`, chip: '실행기' }
+    case 'P2':
+      return r.status === 'human_only'
+        ? { agent: '분석 AI', warn: '정책상 자동 처리 제외 → 사람 처리', chip: '녹화 응답' }
+        : { agent: '분석 AI', chip: '녹화 응답' }
+    case 'P3':
+      return { agent: '설계 AI', good: r.steps.P3?.checks.every(c => c.pass) ? '레포 대조 통과' : undefined, chip: '녹화 응답' }
+    case 'P4': {
+      const red = r.steps.P4!.red_run
+      return { agent: '시험 AI · tests/acceptance/ 만 쓰기', good: `변경 전 코드에서 ${red.failed}/${red.total} 실패 확인`, chip: '녹화 응답 + pytest' }
+    }
+    case 'G1':
+      return { agent: '사람 (PL)', chip: '사람' }
+    case 'P5':
+      return a && !a.passed
+        ? { agent: '코딩 AI · trip_app/ 만 쓰기', warn: `시험 실패 · 스스로 고치는 중 (${a.n}/${max})`, chip: '녹화 응답' }
+        : { agent: '코딩 AI · trip_app/ 만 쓰기', good: a ? `${a.n}차 수정` : undefined, chip: '녹화 응답' }
+    case 'P6':
+      return a && !a.passed
+        ? { agent: '실행기 · pytest 실제 실행', warn: `실패 → 구현으로 되돌림 (${a.n}/${max})`, chip: 'pytest' }
+        : { agent: '실행기 · pytest 실제 실행', good: '전부 통과', chip: 'pytest' }
+    case 'P7':
+      return { agent: '리뷰 AI · 읽기 전용', chip: '녹화 응답' }
+    case 'G4':
+    case 'END':
+      return { agent: '사람 (PL)', good: ev.key === 'END' ? '배포 승인 완료' : undefined, chip: '사람' }
+    default:
+      return { agent: '사람', warn: '사람 처리', chip: '사람' }
+  }
+}
+
+// ── P1 접수 ──────────────────────────────────────────────
+function Intake({ r }: { r: RecRun }) {
+  const p = r.steps.P1
+  const raw: ReactNode[] = []
+  let rest = r.issue.description
+  let k = 0
+  for (;;) {
+    const hits = p.findings.map(f => ({ f, i: rest.indexOf(f.original) })).filter(h => h.i >= 0).sort((a, b) => a.i - b.i)
+    if (!hits.length) break
+    const { f, i } = hits[0]
+    raw.push(rest.slice(0, i), <mark key={k++} className="x-pii">{f.original}</mark>)
+    rest = rest.slice(i + f.original.length)
+  }
+  raw.push(rest)
+  const masked = p.masked.split(/(\[[^\]]+\])/).map((x, i) => (/^\[.+\]$/.test(x) ? <mark key={i} className="x-pii-ok">{x}</mark> : x))
+  return (
+    <>
+      <div className="x-two">
+        <Sec title="요청 원문">
+          <p className="x-text">{raw}</p>
+        </Sec>
+        <Sec title="AI에 전달">
+          <p className="x-text">{masked}</p>
+        </Sec>
+      </div>
+      <div className="x-chips">
+        {p.findings.map(f => (
+          <span key={f.original} className="x-chip">
+            {f.type} → {f.replacement}
+          </span>
+        ))}
+      </div>
+      <Sec title="수용 기준">
+        <ul className="x-list">{r.issue.acceptance_criteria.map(a => <li key={a}>{a}</li>)}</ul>
+      </Sec>
+    </>
+  )
+}
+
+// ── P2 분석 ──────────────────────────────────────────────
+function Analysis({ r }: { r: RecRun }) {
+  const p = r.steps.P2
+  const human = r.status === 'human_only'
+  return (
+    <>
+      <div className="x-grade">
+        <div><small>AI 판단</small><b>{gradeT(p.risk_ai)}</b><span>{p.risk_ai}</span></div>
+        <i>→</i>
+        <div><small>규칙 하한</small><b>{human ? 'T4' : gradeT(p.risk_rule.risk)}</b><span>{p.risk_rule.reason}</span></div>
+        <i>→</i>
+        <div className={human ? 'stop' : 'fin'}><small>최종</small><b>{human ? 'T4' : gradeT(p.risk_final)}</b><span>{human ? '사람 처리' : p.risk_final}</span></div>
+      </div>
+      <table className="x-tbl">
+        <thead><tr><th>요구사항</th><th>내용</th><th>수용 기준</th></tr></thead>
+        <tbody>
+          {p.requirements.map(q => (
+            <tr key={q.id}>
+              <td><b className="x-req">{q.id}</b></td>
+              <td>{q.text}</td>
+              <td>{q.ac.map(a => <span key={a} className="x-chip sm">{a}</span>)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Checks items={p.self_check.slice(0, 2)} />
+      {p.questions.length > 0 && (
+        <Sec title={human ? '사람이 판단할 것' : 'AI 가정 → 설계 승인 때 확인'}>
+          <ul className="x-list">{p.questions.map(q => <li key={q}>{q}</li>)}</ul>
+        </Sec>
+      )}
+    </>
+  )
+}
+
+// ── P3 설계 ──────────────────────────────────────────────
+function Design({ r }: { r: RecRun }) {
+  const d = r.steps.P3!
+  return (
+    <>
+      {d.participants && d.sequence && (
+        <Sec title="시퀀스">
+          <SeqDiagram parts={d.participants} msgs={d.sequence} />
+        </Sec>
+      )}
+      <div className="x-two">
+        {d.erd && (
+          <Sec title="ERD" right={<span className="x-legend"><span className="x-use u-READ">READ</span><span className="x-use u-WRITE">WRITE</span><span className="x-use u-NEW">NEW</span></span>}>
+            <Erd tables={d.erd} />
+          </Sec>
+        )}
+        <Sec title="파일">
+          <FileMap changes={d.changes} />
+        </Sec>
+      </div>
+      <Checks items={d.checks} />
+    </>
+  )
+}
+
+// ── P4 시험 작성 ─────────────────────────────────────────
+function CaseList({ r, results }: { r: RecRun; results?: Map<string, string> }) {
+  const t = r.steps.P4!
+  return (
+    <div className="x-cases">
+      {r.steps.P2.requirements.map(q => (
+        <div key={q.id} className="x-case-g">
+          <div className="x-case-r"><b className="x-req">{q.id}</b> {q.text}</div>
+          {t.cases.filter(c => c.covers[0] === q.id).map(c => {
+            const res = results?.get(c.name)
+            return (
+              <div key={c.id} className={`x-case ${c.by === 'human' ? 'p' : ''}`}>
+                <span className="id">{c.id}</span>
+                <span>{c.desc}{c.by === 'human' && <em className="x-by">사람 추가</em>}</span>
+                {res && <span className={`r ${res === 'passed' ? 'pass' : 'fail'}`}>{res === 'passed' ? '통과' : '실패'}</span>}
+              </div>
+            )
+          })}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Tests({ r }: { r: RecRun }) {
+  const t = r.steps.P4!
+  const red = new Map(t.red_run.cases.map(c => [c.name, c.outcome]))
+  return (
+    <>
+      <div className="x-big">
+        <div><b>{t.cases.length}</b><span>시험 케이스</span></div>
+        <div className="bad"><b>{t.red_run.failed}/{t.red_run.total}</b><span>변경 전 코드에서 실패</span></div>
+        <div><b>{t.cases.filter(c => c.by === 'human').length}</b><span>사람 추가</span></div>
+      </div>
+      <Sec title="요구사항별 시험 케이스 · 변경 전 실행 결과">
+        <CaseList r={r} results={red} />
+      </Sec>
+      <Checks items={t.checks.slice(0, 2)} />
+      <details className="x-fold">
+        <summary>시험 코드 · {t.files[0].path}</summary>
+        <pre className="x-code">{t.files[0].content}</pre>
+      </details>
+    </>
+  )
+}
+
+// ── G1 설계 승인 ─────────────────────────────────────────
+function GateDesign({ r, waiting, onApprove }: { r: RecRun; waiting: boolean; onApprove: () => void }) {
+  const g = r.gates.find(x => x.id === 'G1')!
+  const t = r.steps.P4!
+  const reqIds = r.steps.P2.requirements.map(q => q.id)
+  const [live, setLive] = useState(() =>
+    LIVE_TESTPLAN.issue_id === r.issue.issue_id ? parseTestPlanReview(LIVE_TESTPLAN.raw, reqIds, LIVE_TESTPLAN.elapsed_ms, LIVE_TESTPLAN.called_at) : null,
+  )
+  useEffect(() => {
+    setLive(LIVE_TESTPLAN.issue_id === r.issue.issue_id ? parseTestPlanReview(LIVE_TESTPLAN.raw, reqIds, LIVE_TESTPLAN.elapsed_ms, LIVE_TESTPLAN.called_at) : null)
+  }, [r.issue.issue_id])
+  const added = new Set((g.added ?? []).map(c => c.name))
+  return (
+    <>
+      <div className="x-big">
+        <div><b>{r.steps.P2.requirements.length}</b><span>요구사항</span></div>
+        <div><b>{r.steps.P3!.changes.length}</b><span>설계 변경</span></div>
+        <div><b>{t.cases.length - added.size}{added.size ? ` + ${added.size}` : ''}</b><span>시험 케이스{added.size ? ' (사람 추가)' : ''}</span></div>
+      </div>
+      <div className="x-human">
+        <b>확인할 것</b>
+        <ul className="x-list">
+          {(g.items ?? []).map(i => <li key={i}>{i}</li>)}
+          <li>케이스가 경계(처음 · 끝 · 합계 · 여러 건)를 덮는지</li>
+        </ul>
+      </div>
+      <Sec title="시험 케이스 목록">
+        <CaseList r={waiting ? { ...r, steps: { ...r.steps, P4: { ...t, cases: t.cases.filter(c => !added.has(c.name)) } } } : r} />
+      </Sec>
+      {live && (
+        <Sec title="실제 AI 경계 사례 점검" right={<span className="x-tag ai">실제 AI · 기록</span>}>
+          <div className="x-missing">
+            {live.missing.map((m, i) => (
+              <div key={i}><b className="x-req">{m.req}</b> {m.case}</div>
+            ))}
+          </div>
+          <Checks items={[live.checks.reqIds, live.checks.numbers]} />
+        </Sec>
+      )}
+      <div className="x-gate-f">
+        {waiting ? (
+          <>
+            {added.size > 0 && <span className="x-note">기록: PL이 {[...(g.added ?? [])].map(c => `${c.id} “${c.desc}”`).join(', ')} 추가</span>}
+            <button className="x-btn blue" onClick={onApprove}>✓ 설계 · 목록 승인</button>
+          </>
+        ) : (
+          <span className="x-done">✓ {g.by ?? 'PL'} 승인 · {g.default}</span>
+        )}
+      </div>
+    </>
+  )
+}
+
+// ── P5 구현 ──────────────────────────────────────────────
+function diffLines(d: Diff) {
+  const out: { n: string; t: string; c: string }[] = []
+  let ln = 0
+  for (const l of d.text.split('\n').slice(2)) {
+    const h = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)/)
+    if (h) {
+      ln = Number(h[1])
+      out.push({ n: '', t: '⋯', c: 'hunk' })
+      continue
+    }
+    if (l.startsWith('-')) out.push({ n: '', t: l, c: 'del' })
+    else out.push({ n: String(ln++), t: l, c: l.startsWith('+') ? 'add' : '' })
+  }
+  return out
+}
+
+export function terminalLines(r: RecRun, upto: number) {
+  const max = r.meta.max_round_trips
+  const lines: [string, string][] = [['DONE', '작업 공간 준비 · 시험 파일 읽기 전용']]
+  for (const a of (r.steps.P5?.attempts ?? []).filter(x => x.n <= upto)) {
+    if (a.n > 1) lines.push(['FIX', `자가 수정 ${a.n}차 · 실패 원인 전달`])
+    lines.push(['DONE', `코드 작성 ${a.n}차 · ${a.diffs.map(d => d.path.split('/').pop()).join(', ')}`])
+    a.writes.filter(w => !w.allowed).forEach(w => lines.push(['BLOCK', `${w.path.split('/').pop()} 수정 시도 → 차단 (시험은 시험 AI만)`]))
+    lines.push(['RUN', 'pytest 인수 + 기존 회귀'])
+    const first = [...a.acceptance.cases, ...a.regression.cases].find(c => c.outcome !== 'passed')
+    lines.push(
+      a.passed
+        ? ['DONE', `인수 ${a.acceptance.passed}/${a.acceptance.total} · 회귀 ${a.regression.passed}/${a.regression.total} 통과`]
+        : ['FAIL', `인수 ${a.acceptance.passed}/${a.acceptance.total} · ${caseOf(r, first?.name ?? '')?.id ?? ''} ${first?.message.replace('AssertionError: ', '') ?? ''}`],
+    )
+    if (!a.passed && a.n === max) lines.push(['FAIL', `${max}회 초과 → 사람에게`])
+  }
+  return lines
+}
+
+function Implement({ r, a }: { r: RecRun; a: Attempt }) {
+  const [sel, setSel] = useState(0)
+  useEffect(() => setSel(0), [a.n, r.issue.issue_id])
+  const d = a.diffs[sel] ?? a.diffs[0]
+  return (
+    <>
+      <div className="x-split">
+        <div className="x-files">
+          <div className="x-files-k">변경 파일 {a.diffs.length}</div>
+          {a.diffs.map((x, i) => (
+            <button key={x.path} className={`x-f ${i === sel ? 'on' : ''}`} onClick={() => setSel(i)}>
+              <span className="dot g" />{x.path.split('/').pop()}<small>+{x.add} −{x.del}</small>
+            </button>
+          ))}
+          {a.writes.filter(w => !w.allowed).map(w => (
+            <div key={w.path} className="x-f blocked"><span className="dot r" />{w.path.split('/').pop()}<small>차단</small></div>
+          ))}
+        </div>
+        {d && (
+          <div className="x-diff">
+            <div className="x-diff-top mono">{d.path}</div>
+            <pre>
+              {diffLines(d).map((l, i) => (
+                <span key={i} className={l.c}>
+                  <em>{l.n || ' '}</em>{l.t + '\n'}
+                </span>
+              ))}
+            </pre>
+          </div>
+        )}
+      </div>
+      <div className="x-term">
+        <div className="h">AI 터미널</div>
+        {terminalLines(r, a.n).map(([k, t], i) => (
+          <div key={i}><span className={`k t-${k}`}>{k}</span>{t}</div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+// ── P6 시험 ──────────────────────────────────────────────
+function TestRun({ r, a }: { r: RecRun; a: Attempt }) {
+  const max = r.meta.max_round_trips
+  return (
+    <>
+      <div className="x-loop">
+        {Array.from({ length: max }, (_, i) => {
+          const at = r.steps.P5!.attempts.find(x => x.n === i + 1)
+          const st = !at || i + 1 > a.n ? 'off' : at.passed ? 'pass' : 'fail'
+          return <span key={i} className={st}>{i + 1}차 {st === 'pass' ? '통과' : st === 'fail' ? '실패' : ''}</span>
+        })}
+      </div>
+      <div className="x-big">
+        <div className={a.acceptance.failed ? 'bad' : 'good'}><b>{a.acceptance.passed}/{a.acceptance.total}</b><span>인수 시험</span></div>
+        <div className={a.regression.failed ? 'bad' : 'good'}><b>{a.regression.passed}/{a.regression.total}</b><span>기존 회귀</span></div>
+        <div><b>{((a.acceptance.ms + a.regression.ms) / 1000).toFixed(1)}초</b><span>pytest</span></div>
+      </div>
+      <table className="x-tbl">
+        <thead><tr><th>케이스</th><th>시험</th><th>결과</th></tr></thead>
+        <tbody>
+          {a.acceptance.cases.map(c => {
+            const tc = caseOf(r, c.name)
+            return (
+              <tr key={c.name} className={c.outcome === 'passed' ? '' : 'bad'}>
+                <td><b className={tc?.by === 'human' ? 'x-pid' : 'x-cid'}>{tc?.id}</b></td>
+                <td>{tc?.desc}{c.message && <div className="mono x-err">{c.message.replace('AssertionError: ', '')}</div>}</td>
+                <td><span className={`x-res ${c.outcome === 'passed' ? 'pass' : 'fail'}`}>{c.outcome === 'passed' ? '통과' : '실패'}</span></td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </>
+  )
+}
+
+// ── P7 리뷰 ──────────────────────────────────────────────
+function Review({ r }: { r: RecRun }) {
+  const v = r.steps.P7!
+  const final = r.steps.P5!.attempts[r.steps.P5!.attempts.length - 1]
+  return (
+    <>
+      {v.findings.length === 0 && <div className="x-done big">✓ 지적 없음</div>}
+      {v.findings.map(f => {
+        const lines = (final.snapshot[f.file] ?? '').split('\n')
+        return (
+          <div key={f.text} className="x-find">
+            <div className="x-find-h">
+              <span className={`x-sev s-${f.severity}`}>{f.severity}</span>
+              <b>{f.text}</b>
+            </div>
+            <div className="x-quote">
+              <div className="x-diff-top mono">
+                {f.file}:{f.line}
+                <span className={f.quote_found ? 'ok' : 'bad'}>{f.quote_found ? '✓ 코드에서 확인' : '✕ 인용 코드 없음 → 보류'}</span>
+              </div>
+              <pre>
+                {[f.line - 1, f.line, f.line + 1].filter(n => n > 0 && n <= lines.length).map(n => (
+                  <span key={n} className={n === f.line ? 'hl' : ''}>
+                    <em>{n}</em>{lines[n - 1] + '\n'}
+                  </span>
+                ))}
+              </pre>
+            </div>
+          </div>
+        )
+      })}
+      <Checks items={v.facts} />
+    </>
+  )
+}
+
+// ── G4 배포 승인 ─────────────────────────────────────────
+function GateDeploy({ r, waiting, done, onApprove }: { r: RecRun; waiting: boolean; done: boolean; onApprove: () => void }) {
+  const at = r.steps.P5!.attempts
+  const last = at[at.length - 1]
+  const blocked = at.reduce((n, a) => n + a.writes.filter(w => !w.allowed).length, 0)
+  const files = r.steps.P7!.diffs
+  return (
+    <>
+      <div className="x-big five">
+        <div className="good"><b>{last.acceptance.passed}/{last.acceptance.total}</b><span>인수 시험</span></div>
+        <div className="good"><b>{last.regression.passed}/{last.regression.total}</b><span>기존 회귀</span></div>
+        <div><b>{at.length}회</b><span>구현 ↔ 시험</span></div>
+        <div><b>{blocked}건</b><span>시험 수정 차단</span></div>
+        <div><b>+{files.reduce((n, d) => n + d.add, 0)} −{files.reduce((n, d) => n + d.del, 0)}</b><span>{files.length}파일</span></div>
+      </div>
+      <Sec title="요청자 답변 초안">
+        <p className="x-answer">{r.answer}</p>
+      </Sec>
+      <div className="x-gate-f">
+        {waiting ? (
+          <button className="x-btn blue" onClick={onApprove}>🚀 배포 승인</button>
+        ) : (
+          <span className="x-done">✓ PL 배포 승인 · {r.gates.find(g => g.id === 'G4')?.default}{done ? ' · 답변 발송' : ''}</span>
+        )}
+      </div>
+    </>
+  )
+}
+
+function HumanOnly({ r }: { r: RecRun }) {
+  const g = r.gates.find(x => x.id === 'G0')!
+  return (
+    <>
+      <div className="x-human stop">
+        <b>사람 처리</b>
+        <ul className="x-list">
+          <li>{r.steps.P2.risk_rule.reason}</li>
+          <li>{g.default}</li>
+        </ul>
+      </div>
+      <Analysis r={r} />
+    </>
+  )
+}
+
+export function StepBody({ r, ev, waiting, onApprove }: { r: RecRun; ev: Ev; waiting: boolean; onApprove: () => void }) {
+  const at = r.steps.P5?.attempts ?? []
+  const a = at.find(x => x.n === ev.n) ?? at[at.length - 1]
+  switch (ev.key) {
+    case 'P1':
+      return <Intake r={r} />
+    case 'P2':
+      return <Analysis r={r} />
+    case 'P3':
+      return <Design r={r} />
+    case 'P4':
+      return <Tests r={r} />
+    case 'G1':
+      return <GateDesign r={r} waiting={waiting} onApprove={onApprove} />
+    case 'P5':
+      return <Implement r={r} a={a} />
+    case 'P6':
+      return <TestRun r={r} a={a} />
+    case 'P7':
+      return <Review r={r} />
+    case 'G4':
+    case 'END':
+      return <GateDeploy r={r} waiting={waiting} done={ev.key === 'END'} onApprove={onApprove} />
+    default:
+      return <HumanOnly r={r} />
+  }
+}
+
+export { CaseList }

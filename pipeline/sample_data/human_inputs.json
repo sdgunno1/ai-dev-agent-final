@@ -1,0 +1,45 @@
+{
+  "_note": "사람 승인 지점에서 사람이 입력한 내용 (데모 기록)",
+  "ISSUE-1051": {
+    "G1": {
+      "by": "PL",
+      "comment": "16일 정확히 경계 추가 후 승인",
+      "add_cases": [
+        {
+          "name": "test_p1_day16_exactly",
+          "covers": [
+            "R3"
+          ],
+          "desc": "16일 출장 → 15일 전액 + 1일 50%",
+          "code": "\n\n# covers: R3 (사람 추가 P1)\ndef test_p1_day16_exactly():\n    assert calc_allowance(16, \"domestic\", \"staff\") == 15 * 25000 + 12500\n"
+        }
+      ]
+    },
+    "G4": {
+      "by": "PL",
+      "comment": "다음 정기 배포에 포함"
+    }
+  },
+  "ISSUE-1052": {
+    "G1": {
+      "by": "PL",
+      "comment": "목록 확인, 승인",
+      "add_cases": []
+    },
+    "G4": {
+      "by": "PL",
+      "comment": "다음 정기 배포에 포함"
+    }
+  },
+  "ISSUE-1053": {
+    "G1": {
+      "by": "PL",
+      "comment": "재무 담당 확인, 승인",
+      "add_cases": []
+    },
+    "G4": {
+      "by": "PL",
+      "comment": "재무 확인 후 배포"
+    }
+  }
+}

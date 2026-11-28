@@ -14,7 +14,7 @@ def test_round_trip_and_blocked_test_edit(runs):
     attempts = r["steps"]["P5"]["attempts"]
     assert [a["passed"] for a in attempts] == [False, True]
     assert any(not w["allowed"] and w["path"].startswith("tests/") for w in attempts[0]["writes"])
-    assert attempts[1]["acceptance"]["passed"] == attempts[1]["acceptance"]["total"] == 6
+    assert attempts[1]["acceptance"]["passed"] == attempts[1]["acceptance"]["total"] == 7
     assert r["status"] == "ready"
 
 
@@ -46,3 +46,19 @@ def test_hidden_checks_find_missed_edge_case(runs):
     assert runs["ISSUE-1051"]["hidden"]["failed"] == 0
     h = runs["ISSUE-1053"]["hidden"]
     assert (h["passed"], h["total"]) == (3, 4)
+
+
+def test_human_added_case_is_written_by_test_role(runs):
+    p4 = runs["ISSUE-1051"]["steps"]["P4"]
+    human = [c for c in p4["cases"] if c["by"] == "human"]
+    assert [c["id"] for c in human] == ["P1"]
+    assert "test_p1_day16_exactly" in p4["files"][0]["content"]
+    assert runs["ISSUE-1051"]["gates"][0]["added"][0]["id"] == "P1"
+
+
+def test_recorded_chat_citations_exist_in_code(runs):
+    for r in runs.values():
+        for items in r["chat"].values():
+            for it in items:
+                if it["cite"]:
+                    assert it["cite"]["found"], it["cite"]

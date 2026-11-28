@@ -1,9 +1,9 @@
 {
- "ran_at": "2026-11-28T11:25:54",
- "passed": 16,
+ "ran_at": "2026-11-28T13:03:08",
+ "passed": 18,
  "failed": 0,
- "total": 16,
- "seconds": 34.6,
+ "total": 18,
+ "seconds": 48.5,
  "cases": [
   {
    "name": "test_pii::test_masks_phone_email_name",
@@ -47,6 +47,14 @@
   },
   {
    "name": "test_pipeline::test_hidden_checks_find_missed_edge_case",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pipeline::test_human_added_case_is_written_by_test_role",
+   "outcome": "passed"
+  },
+  {
+   "name": "test_pipeline::test_recorded_chat_citations_exist_in_code",
    "outcome": "passed"
   },
   {

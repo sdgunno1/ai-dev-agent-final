@@ -2,7 +2,7 @@
 
 게시 주소: https://sdgunno1.github.io/ai-dev-agent-final/ · 전체 설명은 상위 폴더 README.md
 
-기말 추가: **실행 검증** 메뉴(`src/pages/Verify.tsx`, 기록 `src/recorded/*.json`)와 **측정 결과** 메뉴(`src/pages/Measure.tsx`), 인수 테스트 목록 점검 AI 호출(`src/liveAi.ts`의 `runTestPlanReview`).
+최종 화면: `src/App.tsx` + `src/fx/` (요청 상세 `Detail.tsx`, 단계 화면 `steps.tsx`, 그림 `diagrams.tsx`, 공정 챗봇 `Chat.tsx`, 목록 · 접수 · 측정 `Pages.tsx`), 기록 `src/recorded/*.json`. 중간 발표 화면은 `src/V1App.tsx` (오른쪽 위 v1).
 
 기능 요청(이슈) 한 건을 넣으면 AI가 설계부터 배포 준비까지 진행하고,
 사람은 **설계 승인(G1)** 과 **배포 승인(G4)** 두 번만 하는 서비스의 화면 프로토타입입니다.

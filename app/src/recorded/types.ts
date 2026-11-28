@@ -9,7 +9,13 @@ export interface PyRun { passed: number; failed: number; total: number; ms: numb
 export interface Write { path: string; allowed: boolean; reason: string }
 export interface Diff { path: string; add: number; del: number; text: string }
 export interface Req { id: string; text: string; ac: string[] }
-export interface Gate { id: string; name: string; after: string; default: string; items?: string[]; reason?: string }
+export interface TCase { id: string; name: string; covers: string[]; desc: string; by: 'ai' | 'human' }
+export interface Gate { id: string; name: string; after: string; default: string; items?: string[]; reason?: string; by?: string; added?: TCase[] }
+export interface Cite { file: string; line: number; text: string; found: boolean; attempt?: number | null }
+export interface ChatItem { q: string; a: string; cite: Cite | null }
+export interface Participant { id: string; name: string; kind: 'screen' | 'api' | 'service' | 'table' }
+export interface SeqMsg { from: string; to: string; label: string; changed?: boolean }
+export interface ErdTable { table: string; cols: { name: string; use: 'READ' | 'WRITE' | 'NEW'; note?: string }[] }
 
 export interface Attempt {
   n: number
@@ -20,6 +26,7 @@ export interface Attempt {
   regression: PyRun
   passed: boolean
   feedback: string
+  snapshot: Record<string, string>
 }
 
 export interface RecIssue {
@@ -42,17 +49,21 @@ export interface RecRun {
       summary: string; requirements: Req[]; risk_ai: string; risk_final: string; risk_reason: string
       risk_rule: { risk: string; human_only: boolean; reason: string }; questions: string[]; self_check: Check[]
     }
-    P3?: { approach: string; changes: { file: string; change: string; covers: string[] }[]; out_of_scope: string[]; checks: Check[] }
+    P3?: {
+      approach: string; changes: { file: string; change: string; covers: string[] }[]; out_of_scope: string[]; checks: Check[]
+      participants?: Participant[]; sequence?: SeqMsg[]; erd?: ErdTable[]
+    }
     P4?: {
       role: string; writes: Write[]; files: { path: string; content: string }[]
-      cases: { name: string; covers: string[]; desc: string }[]; red_run: PyRun; checks: Check[]; digest: string
+      cases: TCase[]; red_run: PyRun; checks: Check[]; digest: string
     }
     P5?: { role: string; attempts: Attempt[] }
-    P7?: { verdict: string; findings: { severity: string; text: string; quote: string; quote_found: boolean }[]; facts: Check[]; diffs: Diff[] }
+    P7?: { verdict: string; findings: { severity: string; text: string; quote: string; quote_found: boolean; file: string; line: number }[]; facts: Check[]; diffs: Diff[] }
   }
   gates: Gate[]
   hidden?: PyRun
   answer?: string
+  chat: Record<string, ChatItem[]>
   timeline: { step: string; actor: string; note: string; ms: number; level: string }[]
   meta: { recorded_at: string; python: string; ai_mode: string; max_round_trips: number; roles: Record<string, { label: string; write: string[] }> }
 }

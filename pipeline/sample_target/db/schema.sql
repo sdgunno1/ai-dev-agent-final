@@ -1,0 +1,29 @@
+-- 샘플 대상 시스템 테이블 (가상)
+CREATE TABLE TB_TRIP (
+    TRIP_ID     VARCHAR(12) PRIMARY KEY,
+    EMP_NO      VARCHAR(8)  NOT NULL,
+    REGION_CD   VARCHAR(20) NOT NULL,  -- domestic / overseas
+    GRADE_CD    VARCHAR(10) NOT NULL,  -- staff / manager / executive
+    START_DT    DATE        NOT NULL,
+    END_DT      DATE        NOT NULL,
+    DAYS        INTEGER     NOT NULL,
+    STATUS      VARCHAR(10) NOT NULL
+);
+
+CREATE TABLE TB_ALLOWANCE (
+    TRIP_ID     VARCHAR(12) PRIMARY KEY,
+    AMOUNT      INTEGER     NOT NULL
+);
+
+CREATE TABLE TB_EXPENSE (
+    EXP_ID       VARCHAR(12) PRIMARY KEY,
+    TRIP_ID      VARCHAR(12) NOT NULL,
+    AMOUNT       INTEGER     NOT NULL,
+    PAYMENT_TYPE VARCHAR(20) NOT NULL  -- personal / corporate_card
+);
+
+CREATE TABLE TB_SETTLEMENT (
+    TRIP_ID     VARCHAR(12) PRIMARY KEY,
+    TOTAL_AMT   INTEGER     NOT NULL,
+    SETTLED_AT  TIMESTAMP   NOT NULL
+);

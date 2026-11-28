@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Ctx } from '../App'
+import type { Ctx } from '../V1App'
 import type { Issue } from '../data'
 import { artifactsOf, hm, implToReadyMinutes } from '../engine'
 import type { Run } from '../engine'
