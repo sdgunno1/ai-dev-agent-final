@@ -452,7 +452,7 @@ export function AiResultCard({ issue, run, design, impl, review, qa, log }: { is
   return (
     <Card title="실제 AI 처리 내역" extra={<AiBadge slots={[design, impl, review]} count={log.filter(l => l.ok).length} />}>
       <p className="ai-meta">
-        {MODEL_LABEL} · Pollinations 무료 공개 API(키 없음) · 응답 {log.filter(l => l.ok).length}건 · 실시간 생성
+        {MODEL_LABEL} · Pollinations API(키 없음) · 응답 {log.filter(l => l.ok).length}건 · 실시간 생성
       </p>
       {fails.map((s, k) => (
         <p key={k} className="ai-sub warn">

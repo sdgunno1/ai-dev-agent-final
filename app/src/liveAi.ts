@@ -107,7 +107,7 @@ type OnProgress = (p: AiProgress) => void
 
 const ENDPOINT = 'https://text.pollinations.ai/openai'
 const MODEL = 'openai-fast'
-export const MODEL_LABEL = 'GPT-OSS 20B'
+export const MODEL_LABEL = '무료 공개 모델(openai-fast)'
 const CACHE_PREFIX = 'ai-live:'
 // 무료 한도: 접속자당 30초에 1회(직전 호출 시작 기준). 웹 페이지에서 더 빨리 부르면 응답 없이 멈추므로 미리 기다린다.
 const GAP_MS = 31000
